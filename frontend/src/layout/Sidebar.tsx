@@ -65,11 +65,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="mt-auto space-y-4 px-2">
         <LanguageToggle />
-        <p className="text-small">
-          <NavLink to="/accessibility-statement" onClick={onNavigate}>
-            {t.nav.accessibilityStatement}
-          </NavLink>
-        </p>
       </div>
     </div>
   );

@@ -23,7 +23,6 @@ function AppRoutes() {
         <Route path="lectures/:id/learn" element={<Placeholder title={t.nav.newLecture} step={5} />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings/accessibility" element={<AccessibilitySettings />} />
-        <Route path="accessibility-statement" element={<Placeholder title={t.nav.accessibilityStatement} step={6} />} />
         <Route path="*" element={<Placeholder title={t.errors.http404} step={1} />} />
       </Route>
     </Routes>

@@ -24,7 +24,6 @@ export const el = {
     myLectures: "Οι διαλέξεις μου",
     settings: "Ρυθμίσεις",
     accessibility: "Προσβασιμότητα",
-    accessibilityStatement: "Δήλωση προσβασιμότητας",
     profile: "Το προφίλ σου",
     openMenu: "Άνοιγμα μενού",
     closeMenu: "Κλείσιμο μενού",

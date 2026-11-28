@@ -24,7 +24,6 @@ export const en: Messages = {
     myLectures: "My lectures",
     settings: "Settings",
     accessibility: "Accessibility",
-    accessibilityStatement: "Accessibility statement",
     profile: "Your profile",
     openMenu: "Open menu",
     closeMenu: "Close menu",
