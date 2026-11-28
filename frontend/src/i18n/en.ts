@@ -197,6 +197,8 @@ export const en: Messages = {
     font: "Font",
     fontDefault: "Standard",
     fontDyslexia: "Dyslexia-friendly",
+    fontDefaultHint: "The usual font and spacing.",
+    fontDyslexiaHint: "Heavier letter bottoms, wider gaps between letters, words and lines, no italics or capitals.",
     lineHeight: "Line spacing",
     letterSpacing: "Letter spacing",
     wordSpacing: "Word spacing",

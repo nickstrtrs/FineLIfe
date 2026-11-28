@@ -41,7 +41,7 @@ import TranscriptPanel from "./TranscriptPanel";
 const TAB_IDS = ["notes", "flashcards", "quiz", "ask", "transcript", "glossary", "slides"] as const;
 type TabId = (typeof TAB_IDS)[number];
 const BY_TOPIC: readonly TabId[] = ["notes", "flashcards", "quiz"];
-const TAB_ICON: Record<TabId, string> = { notes: "📝", flashcards: "🃏", quiz: "✅", ask: "💬", transcript: "📜", glossary: "📖", slides: "🖼️" };
+const TAB_ICON: Partial<Record<TabId, string>> = { slides: "🖼️" };
 
 const stageLabel = (t: Messages, stage: string) => (t.stages as Record<string, string>)[stage] ?? stage;
 
@@ -270,7 +270,7 @@ function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: Ta
             tab === id ? "border-btn-ink bg-btn text-btn-ink shadow-[0_4px_0_var(--btn-shadow)]" : "border-line-strong bg-surface text-ink hover:bg-sunken"
           }`}
         >
-          <span aria-hidden="true">{TAB_ICON[id]}</span>
+          {TAB_ICON[id] && <span aria-hidden="true">{TAB_ICON[id]}</span>}
           {label(id)}
         </button>
       ))}

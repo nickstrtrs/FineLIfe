@@ -83,6 +83,27 @@ export function sanitize(raw: unknown): A11ySettings {
   };
 }
 
+/**
+ * Text spacing that goes with the dyslexia-friendly font (British Dyslexia Association style
+ * guide: line spacing 1.5 or more, slightly wider letters, clearly wider gaps between words,
+ * space between paragraphs). Written into the settings, so the steppers show it and the
+ * student can still change it.
+ */
+export const DYSLEXIA_SPACING = { lineHeight: 1.75, letterSpacing: 0.05, wordSpacing: 0.15, paragraphSpacing: 1.5 } as const;
+
+/** `s` with another font. Turning the dyslexia font on raises the spacing to DYSLEXIA_SPACING (never lowers
+ *  what the student chose); turning it off puts back the defaults where the spacing is still the dyslexia one. */
+export function withFont(s: A11ySettings, font: A11ySettings["font"]): A11ySettings {
+  if (font === s.font) return s;
+  const keys = Object.keys(DYSLEXIA_SPACING) as (keyof typeof DYSLEXIA_SPACING)[];
+  const next = { ...s, font };
+  const d = defaultSettings();
+  for (const k of keys) {
+    next[k] = font === "dyslexia" ? Math.max(s[k], DYSLEXIA_SPACING[k]) : s[k] === DYSLEXIA_SPACING[k] ? d[k] : s[k];
+  }
+  return next;
+}
+
 /** The AI's suggestion (snake_case, from /api/assist/accessibility) as settings. */
 export function fromSuggestion(s: A11ySuggestionLike): A11ySettings {
   return sanitize({

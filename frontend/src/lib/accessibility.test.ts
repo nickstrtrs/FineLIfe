@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedKeys, defaultSettings, fromSuggestion, htmlAttributes, sanitize } from "./accessibility";
+import { changedKeys, defaultSettings, DYSLEXIA_SPACING, fromSuggestion, htmlAttributes, sanitize, withFont } from "./accessibility";
 
 describe("sanitize", () => {
   it("keeps valid values and clamps the rest", () => {
@@ -42,5 +42,14 @@ describe("AI suggestions", () => {
     const after = fromSuggestion(suggestion);
     expect(after.font).toBe("dyslexia");
     expect(changedKeys(before, after)).toEqual(["textScale", "font", "lineHeight", "letterSpacing", "wordSpacing", "paragraphSpacing", "readAloud"]);
+  });
+});
+
+describe("dyslexia font", () => {
+  it("brings its spacing, keeps anything wider, and gives the defaults back when turned off", () => {
+    const on = withFont({ ...defaultSettings(), wordSpacing: 0.3 }, "dyslexia");
+    expect(on).toMatchObject({ font: "dyslexia", lineHeight: DYSLEXIA_SPACING.lineHeight, letterSpacing: DYSLEXIA_SPACING.letterSpacing, wordSpacing: 0.3 });
+    const off = withFont(on, "default");
+    expect(off).toMatchObject({ font: "default", lineHeight: defaultSettings().lineHeight, letterSpacing: 0, wordSpacing: 0.3 });
   });
 });

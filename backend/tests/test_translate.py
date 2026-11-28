@@ -92,3 +92,30 @@ def test_language_detection():
     assert source_language("en", []) == "en"
     assert source_language(None, ["Το πρωτόκολλο TCP"]) == "el"
     assert source_language(None, ["Bonjour"]) == "other"
+
+
+def test_mixed_language_notes_are_all_translated():
+    """Per text, not per lecture: an English card in a Greek lecture is translated for a Greek UI, and the reverse."""
+    from app.translate import _needs_translation
+
+    assert _needs_translation("What does the SYN flag start?", "el", "el")  # English card, Greek lecture
+    assert not _needs_translation("TCP", "el", "el") and not _needs_translation("Τι κάνει το SYN;", "el", "el")
+    assert _needs_translation("Τι κάνει το SYN;", "en", "en")  # Greek card, English lecture
+    assert not _needs_translation("What does SYN do?", "en", "en") and not _needs_translation("42 + 1", "en", "other")
+
+
+def test_one_dropped_item_is_retried(client, fake_llm, lecture_id):
+    calls = {"n": 0}
+    real = fake_llm.structured
+
+    def flaky(prompt, schema, **kw):
+        calls["n"] += 1
+        out = real(prompt, schema, **kw)
+        if kw["purpose"].startswith("translate") and calls["n"] == 1:
+            out.items = out.items[:-1]  # the first, big batch comes back one short
+        return out
+
+    fake_llm.structured = flaky
+    body = client.get(f"/api/lectures/{lecture_id}/notes?lang=el").json()
+    assert body["translation_error"] is None
+    assert body["topics"][0]["title"].startswith("[el] ") and calls["n"] >= 3  # the big batch, then its two halves

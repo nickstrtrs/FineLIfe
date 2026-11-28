@@ -29,8 +29,9 @@ log = logging.getLogger(__name__)
 
 Lang = Literal["el", "en"]
 LANGUAGE_NAMES: dict[str, str] = {"el": "Greek", "en": "English"}
-MAX_BATCH_ITEMS = 60
+MAX_BATCH_ITEMS = 40  # smaller batches: fewer dropped or merged items
 MAX_BATCH_CHARS = 6000
+MISALIGNED = "The AI model's translation didn't line up with the original."
 
 
 def greek_share(text: str) -> float:
@@ -54,13 +55,21 @@ def _hash(text: str) -> str:
 
 
 def _needs_translation(text: str, lang: str, source: str) -> bool:
-    if not text.strip() or source == lang:
-        return False
-    if lang == "el" and greek_share(text) > 0.5:
-        return False  # already Greek
-    if lang == "en" and source == "el" and greek_share(text) == 0:
-        return False  # e.g. "TCP", numbers, formulas
-    return True
+    """Decided per text, not per lecture: generated notes can mix languages (a Greek lecture's
+    card written in English, an English lecture's term in Greek), and every text must end up
+    in the UI language."""
+    if not any(c.isalpha() for c in text):
+        return False  # numbers, formulas, symbols
+    share = greek_share(text)
+    if lang == "el":
+        if share > 0.5:
+            return False  # already Greek
+        # In a Greek lecture, a short Latin-script text is usually a term or acronym ("TCP", "Three-way handshake").
+        return not (source == "el" and len(text.split()) < 3)
+    # English UI
+    if share > 0.2:
+        return True  # Greek text
+    return source not in ("en", "el")  # an unknown or other language: let the model decide (it returns English unchanged)
 
 
 @dataclass
@@ -105,7 +114,7 @@ def translate_texts(settings: Settings, engine: Engine, lecture_id: str, texts: 
         except llm.LLMError as e:
             return TranslationResult(out, str(e))
 
-        def run(batch: list[str]) -> list[str] | str:
+        def call(batch: list[str]) -> list[str] | str:
             task = prompts.render(
                 "translate", language=LANGUAGE_NAMES[lang], count=len(batch), items=json.dumps(batch, ensure_ascii=False)
             )
@@ -118,8 +127,26 @@ def translate_texts(settings: Settings, engine: Engine, lecture_id: str, texts: 
                 return str(e)
             if len(result.items) != len(batch):
                 log.warning("Translation returned %d items for %d", len(result.items), len(batch))
-                return "The AI model's translation didn't line up with the original."
+                return MISALIGNED
             return [x.strip() or orig for x, orig in zip(result.items, batch, strict=True)]
+
+        def run(batch: list[str]) -> list[str | None] | str:
+            """Translated items (None where one couldn't be), or the error if none could.
+            A misaligned answer is retried in halves, so one dropped item doesn't leave the
+            whole batch (and the page) half in another language."""
+            result = call(batch)
+            if not isinstance(result, str):
+                return list(result)
+            if result != MISALIGNED or len(batch) == 1:
+                return result
+            mid = len(batch) // 2
+            parts = [run(batch[:mid]), run(batch[mid:])]
+            if all(isinstance(p, str) for p in parts):
+                return MISALIGNED
+            out: list[str | None] = []
+            for part, half in zip(parts, (batch[:mid], batch[mid:]), strict=True):
+                out += [None] * len(half) if isinstance(part, str) else part
+            return out
 
         with ThreadPoolExecutor(max_workers=max(1, settings.parallel_calls)) as pool:
             results = list(pool.map(run, batches))
@@ -129,6 +156,9 @@ def translate_texts(settings: Settings, engine: Engine, lecture_id: str, texts: 
                 error = result
                 continue
             for orig, translated in zip(batch, result, strict=True):
+                if translated is None:
+                    error = MISALIGNED
+                    continue
                 done[orig] = translated
                 new_rows.append(TextTranslation(lecture_id=lecture_id, source_hash=_hash(orig), lang=lang, text=translated))
         if new_rows:

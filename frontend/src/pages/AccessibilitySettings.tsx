@@ -5,7 +5,7 @@ import { ChoiceGroup, Stepper, Switch } from "../components/Controls";
 import { useI18n } from "../i18n/I18nProvider";
 import { PageTitle } from "../layout/PageTitle";
 import { announce } from "../lib/a11y";
-import { LIMITS, useA11y, type Theme } from "../lib/accessibility";
+import { LIMITS, useA11y, withFont, type Theme } from "../lib/accessibility";
 import { speak, speechSynthesisSupported } from "../lib/speech";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -45,10 +45,10 @@ export default function AccessibilitySettings() {
         <ChoiceGroup<"default" | "dyslexia">
           legend={t.a11y.font}
           value={s.font}
-          onChange={(font) => update({ font })}
+          onChange={(font) => update(withFont(s, font))}
           options={[
-            { value: "default", label: t.a11y.fontDefault, icon: "Aa" },
-            { value: "dyslexia", label: t.a11y.fontDyslexia, icon: "Aa" },
+            { value: "default", label: t.a11y.fontDefault, hint: t.a11y.fontDefaultHint, icon: <span className="font-preview-default text-h3">Aa</span> },
+            { value: "dyslexia", label: t.a11y.fontDyslexia, hint: t.a11y.fontDyslexiaHint, icon: <span className="font-preview-dyslexia text-h3">Aa</span> },
           ]}
         />
         <Stepper label={t.a11y.lineHeight} value={s.lineHeight} min={LIMITS.lineHeight[0]} max={LIMITS.lineHeight[1]} step={LIMITS.lineHeight[2]} format={times} onChange={(v) => update({ lineHeight: v })} />

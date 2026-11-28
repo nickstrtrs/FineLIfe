@@ -146,23 +146,39 @@
 }
 
 /*
- * Dyslexia-friendly mode (British Dyslexia Association style guide): besides the font, roomier
- * lines and words, no italics and no ALL CAPS. max() keeps any larger value the student chose.
+ * Dyslexia-friendly mode (British Dyslexia Association style guide). The spacing itself comes
+ * from the settings (withFont in lib/accessibility.tsx raises it when the font is chosen, and
+ * the student can still change it). Here: no italics (bold instead), no ALL CAPS, short lines,
+ * text left-aligned, and underlines that don't cut through letters.
  * Unlayered, so it wins over the Tailwind text utilities.
  */
-:root[data-font="dyslexia"] body {
-  word-spacing: max(var(--word-spacing), 0.16em);
-}
-:root[data-font="dyslexia"] :is(body, p, li, dd, dt, label, blockquote, td) {
-  line-height: max(var(--leading-body), 1.8);
-}
-:root[data-font="dyslexia"] :is(em, i, cite, var, dfn) {
+:root[data-font="dyslexia"] :is(em, i, cite, var, dfn, address) {
   font-style: normal;
   font-weight: 700;
 }
-:root[data-font="dyslexia"] .caps {
+:root[data-font="dyslexia"] :is(.caps, .uppercase) {
   text-transform: none;
-  letter-spacing: normal;
+  letter-spacing: inherit;
+}
+:root[data-font="dyslexia"] :is(p, li, dd, blockquote) {
+  max-width: 70ch; /* 60-70 characters a line */
+  text-align: start;
+  hyphens: none;
+}
+:root[data-font="dyslexia"] a {
+  text-underline-offset: 0.25em;
+  text-decoration-skip-ink: auto;
+}
+
+/* The font choice shows each font itself, whatever font is on */
+.font-preview-default {
+  font-family: "Manrope", system-ui, sans-serif;
+}
+.font-preview-dyslexia {
+  font-family: "OpenDyslexic", "Didact Gothic", system-ui, sans-serif;
+}
+:lang(el) .font-preview-dyslexia {
+  font-family: "Didact Gothic", "OpenDyslexic", system-ui, sans-serif;
 }
 
 /* Visually hidden but read by screen readers */

@@ -14,14 +14,14 @@
 
 :root {
   /* backgrounds */
-  --bg-page: #fff8ec;
-  --bg-surface: #ffffff;
+  --bg-page: #fbf3e2; /* cream: no bright white glare (BDA style guide), in every mode */
+  --bg-surface: #fffaf0;
   --bg-sky: #ddf4ff;
   --bg-pink-soft: #ffe4f3;
-  --bg-sunken: #f6eedd;
+  --bg-sunken: #f3e8d2;
 
   /* text */
-  --text-primary: #2b2b2b;
+  --text-primary: #262626; /* dark grey, not black; > 12:1 on the cream */
   --text-secondary: #5e5e5e;
   --text-link: #0b6ba8;
 
@@ -154,10 +154,15 @@
 }
 
 /* Dyslexia-friendly font: OpenDyslexic (weighted letter bottoms, distinct b/d/p/q). It has no
-   Greek letters, so the browser takes those from Didact Gothic (single-storey a/g, made for
-   learning to read). The text layout that goes with it is in index.css. */
+   Greek letters, and mixing it letter by letter with another font inside Greek words reads
+   badly, so a Greek page uses Didact Gothic (single-storey a/g, made for learning to read)
+   first and OpenDyslexic only for Latin letters Didact Gothic lacks. The text layout that goes
+   with it is in index.css. */
 :root[data-font="dyslexia"] {
   --font-ui: "OpenDyslexic", "Didact Gothic", system-ui, sans-serif;
+}
+:root[data-font="dyslexia"]:lang(el) {
+  --font-ui: "Didact Gothic", "OpenDyslexic", system-ui, sans-serif;
 }
 
 :root[data-large-targets="true"] {
