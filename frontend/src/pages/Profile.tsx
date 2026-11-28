@@ -167,17 +167,15 @@ function NeedsCard({ settings, update }: { settings: A11ySettings; update: (c: P
         </h2>
 
         <div className="mt-4">
-          <label htmlFor={`${id}-text`} className="block font-bold">
-            {t.profile.needsLabel}
-          </label>
           <textarea
             id={`${id}-text`}
+            aria-labelledby={`${id}-needs`}
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={2000}
             rows={3}
             placeholder={t.profile.needsPlaceholder}
-            className="mt-1 block w-full rounded-tile border-2 border-line-input bg-surface px-3 py-2"
+            className="block w-full rounded-tile border-2 border-line-input bg-surface px-3 py-2"
           />
         </div>
 

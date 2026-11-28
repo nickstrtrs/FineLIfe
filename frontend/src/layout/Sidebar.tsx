@@ -19,7 +19,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-6 p-4">
       <NavLink to="/" onClick={onNavigate} className="flex items-center gap-2 rounded-tile px-2 text-h2 font-extrabold text-green-text no-underline">
-        <Mascot size={2.5} className="!animate-none" />
         {t.app.name}
       </NavLink>
 

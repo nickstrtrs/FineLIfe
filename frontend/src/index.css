@@ -145,6 +145,26 @@
   scroll-behavior: auto !important;
 }
 
+/*
+ * Dyslexia-friendly mode (British Dyslexia Association style guide): besides the font, roomier
+ * lines and words, no italics and no ALL CAPS. max() keeps any larger value the student chose.
+ * Unlayered, so it wins over the Tailwind text utilities.
+ */
+:root[data-font="dyslexia"] body {
+  word-spacing: max(var(--word-spacing), 0.16em);
+}
+:root[data-font="dyslexia"] :is(body, p, li, dd, dt, label, blockquote, td) {
+  line-height: max(var(--leading-body), 1.8);
+}
+:root[data-font="dyslexia"] :is(em, i, cite, var, dfn) {
+  font-style: normal;
+  font-weight: 700;
+}
+:root[data-font="dyslexia"] .caps {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 /* Visually hidden but read by screen readers */
 .sr-only-focusable:not(:focus):not(:focus-within) {
   position: absolute;

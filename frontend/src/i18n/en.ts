@@ -167,7 +167,6 @@ export const en: Messages = {
     save: "Save",
     needsTitle: "What makes studying hard for you?",
     needsIntro: "Describe it in your own words, by typing or speaking. I’ll adjust how the app looks for you.",
-    needsLabel: "What makes it hard",
     needsPlaceholder: "e.g. “Letters seem to move around” or “I lose focus easily”",
     needsMic: "Say it out loud",
     needsConsent: "I agree to send this description to the AI model (Google Gemini) only to suggest settings.",
