@@ -1,5 +1,7 @@
 import pytest
 
+from app.jobs import StageError
+from tests.conftest import wait_for_status
 from tests.media_fixtures import make_audio, make_silent_video, make_video
 
 
@@ -14,13 +16,17 @@ def video(tmp_path):
     return make_video(tmp_path / "Week_3 TCP.mp4", seconds=3)
 
 
+# ---------- upload ----------
+
 def test_upload_video(client, settings, video):
     r = upload(client, video)
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["title"] == "Week 3 TCP"  # from the filename
     assert body["kind"] == "video"
-    assert body["status"] == "uploaded"
+    assert body["status"] in ("processing", "ready")
+    assert [j["stage"] for j in body["jobs"]] == ["probe", "extract_audio", "transcribe"]
+    assert body["jobs"][0]["label"] == "Preparing media"
     assert body["duration_s"] == pytest.approx(3, abs=0.2)
     assert body["size_bytes"] == video.stat().st_size
     assert body["media_url"] == f"/api/lectures/{body['id']}/media"
@@ -37,8 +43,7 @@ def test_upload_audio_with_title(client, tmp_path):
 def test_rejects_wrong_extension(client, tmp_path):
     f = tmp_path / "slides.pdf"
     f.write_bytes(b"%PDF-1.4")
-    r = upload(client, f)
-    assert r.status_code == 415
+    assert upload(client, f).status_code == 415
 
 
 def test_rejects_fake_media_and_cleans_up(client, settings, tmp_path):
@@ -58,23 +63,79 @@ def test_rejects_video_without_audio(client, tmp_path):
 
 def test_rejects_too_large(client, settings, video):
     settings.max_upload_mb = 0
-    r = upload(client, video)
-    assert r.status_code == 413
+    assert upload(client, video).status_code == 413
     assert list(settings.lectures_dir.iterdir()) == []
 
 
 def test_list_newest_first_and_get(client, tmp_path):
     a = upload(client, make_audio(tmp_path / "a.mp3"), title="First").json()
-    b = upload(client, make_audio(tmp_path / "b.mp3"), title="Second").json()
+    upload(client, make_audio(tmp_path / "b.mp3"), title="Second")
     titles = [x["title"] for x in client.get("/api/lectures").json()]
     assert titles == ["Second", "First"]
     assert client.get(f"/api/lectures/{a['id']}").json()["title"] == "First"
     assert client.get("/api/lectures/nope").status_code == 404
-    assert b["id"] != a["id"]
 
+
+# ---------- pipeline end-to-end (real ffmpeg, fake Whisper) ----------
+
+def test_pipeline_produces_transcript(client, settings, video):
+    lec = upload(client, video).json()
+    done = wait_for_status(client, lec["id"])
+    assert done["status"] == "ready", done
+    assert done["language"] == "en"
+    assert all(j["status"] == "done" and j["progress"] == 1 for j in done["jobs"])
+    assert (settings.lectures_dir / lec["id"] / "audio.wav").is_file()
+
+    t = client.get(f"/api/lectures/{lec['id']}/transcript").json()
+    assert t["language"] == "en"
+    assert [s["idx"] for s in t["segments"]] == [0, 1]
+    assert t["segments"][1] == {"idx": 1, "start_s": 1.0, "end_s": 1.9, "text": "Sentence number 1."}
+
+
+def test_unplayable_upload_is_transcoded(client, settings, tmp_path):
+    src = make_video(tmp_path / "phone.mov", vcodec="libx265")
+    lec = upload(client, src).json()
+    assert wait_for_status(client, lec["id"])["status"] == "ready"
+    r = client.get(lec["media_url"])
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "video/mp4"  # served from playable.mp4
+    assert (settings.lectures_dir / lec["id"] / "playable.mp4").is_file()
+
+
+def test_failed_transcription_then_retry(client, fake_transcriber, video):
+    fake_transcriber.error = StageError("Whisper fell over")
+    lec = upload(client, video).json()
+    failed = wait_for_status(client, lec["id"])
+    assert failed["status"] == "failed"
+    assert failed["stage"] == "transcribe"
+    assert failed["error"] == "Whisper fell over"
+    assert [j["status"] for j in failed["jobs"]] == ["done", "done", "failed"]
+
+    fake_transcriber.error = None
+    r = client.post(f"/api/lectures/{lec['id']}/retry")
+    assert r.status_code == 200
+    assert wait_for_status(client, lec["id"])["status"] == "ready"
+    assert fake_transcriber.calls == 2
+
+
+def test_retry_only_when_failed(client, video):
+    lec = upload(client, video).json()
+    wait_for_status(client, lec["id"])
+    assert client.post(f"/api/lectures/{lec['id']}/retry").status_code == 409
+
+
+def test_transcript_empty_before_transcription(client, tmp_path):
+    lec = upload(client, make_audio(tmp_path / "a.mp3")).json()
+    t = client.get(f"/api/lectures/{lec['id']}/transcript")
+    assert t.status_code == 200
+    assert client.get("/api/lectures/nope/transcript").status_code == 404
+
+
+# ---------- media & delete ----------
 
 def test_media_full_and_range(client, video):
     lec = upload(client, video).json()
+    wait_for_status(client, lec["id"])
     size = video.stat().st_size
 
     full = client.get(lec["media_url"])
@@ -93,7 +154,7 @@ def test_media_full_and_range(client, video):
 
 def test_delete_removes_row_and_files(client, settings, video):
     lec = upload(client, video).json()
-    assert client.delete(f"/api/lectures/{lec['id']}").status_code == 204
+    assert client.delete(f"/api/lectures/{lec['id']}").status_code == 204  # may still be processing
     assert client.get(f"/api/lectures/{lec['id']}").status_code == 404
     assert not (settings.lectures_dir / lec["id"]).exists()
     assert client.delete(f"/api/lectures/{lec['id']}").status_code == 404

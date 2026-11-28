@@ -1,18 +1,27 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app.config import get_settings
 from app.db import init_db
+from app.jobs import Worker
+from app.pipeline import PIPELINE
 from app.routers import lectures
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     settings = get_settings()
     settings.ensure_dirs()
-    init_db(settings.db_path)
+    engine = init_db(settings.db_path)
+    worker = Worker(settings, engine, PIPELINE)
+    worker.start()
+    app.state.worker = worker
     yield
+    worker.stop()
 
 
 app = FastAPI(title="FineLife", version="0.1.0", lifespan=lifespan)

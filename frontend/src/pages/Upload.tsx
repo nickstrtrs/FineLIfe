@@ -118,7 +118,9 @@ export default function Upload() {
             <div className="h-full bg-neutral-900 transition-[width]" style={{ width: `${phase.progress * 100}%` }} />
           </div>
           <p className="mt-1 text-sm text-neutral-600">
-            {phase.progress < 1 ? `Uploading… ${Math.round(phase.progress * 100)}%` : "Checking the file…"}
+            {phase.progress < 1
+              ? `Uploading… ${Math.round(phase.progress * 100)}%`
+              : "Checking the file… you’ll see processing progress in your library."}
           </p>
         </div>
       )}

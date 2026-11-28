@@ -82,3 +82,91 @@ def test_delete_lecture_files(tmp_path):
     storage.delete_lecture_files(tmp_path, "gone")
     assert not (tmp_path / "gone").exists()
     storage.delete_lecture_files(tmp_path, "never-existed")  # no error
+
+
+# ---------- ffmpeg: extract_audio / make_playable ----------
+
+from app.media import extract_audio, make_playable  # noqa: E402
+
+
+def test_extract_audio_is_16k_mono_wav(tmp_path):
+    src = make_video(tmp_path / "v.mp4", seconds=3)
+    seen: list[float] = []
+    out = extract_audio(src, tmp_path / "audio.wav", 3, seen.append)
+    p = probe(out)
+    assert out.name == "audio.wav" and not p.has_video
+    assert p.audio_codec == "pcm_s16le"
+    assert p.duration_s == pytest.approx(3, abs=0.2)
+    assert seen and seen[-1] == 1.0
+    assert not list(tmp_path.glob(".partial-*"))
+
+    import subprocess
+    rate_ch = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0", str(out)],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert rate_ch == "16000,1"
+
+
+def test_make_playable_hevc_to_h264(tmp_path):
+    src = make_video(tmp_path / "v.mov", vcodec="libx265")
+    out = make_playable(src, tmp_path, probe(src))
+    p = probe(out)
+    assert out.name == "playable.mp4"
+    assert (p.video_codec, p.audio_codec) == ("h264", "aac")
+    assert not needs_transcode(p, "mp4")
+
+
+def test_make_playable_aiff_to_m4a(tmp_path):
+    src = make_audio(tmp_path / "a.aiff")
+    out = make_playable(src, tmp_path, probe(src))
+    p = probe(out)
+    assert out.name == "playable.m4a" and p.kind == "audio" and p.audio_codec == "aac"
+    assert not needs_transcode(p, "m4a")
+
+
+def test_ffmpeg_failure_raises_media_error(tmp_path):
+    from app.media import MediaError, run_ffmpeg
+
+    with pytest.raises(MediaError, match="ffmpeg failed"):
+        run_ffmpeg(["-i", str(tmp_path / "missing.mp4"), str(tmp_path / "out.wav")], 1)
+
+
+def test_progress_callback_can_abort(tmp_path):
+    src = make_video(tmp_path / "v.mp4", seconds=3)
+
+    class Stop(Exception):
+        pass
+
+    def stop(_: float) -> None:
+        raise Stop
+
+    with pytest.raises(Stop):
+        extract_audio(src, tmp_path / "audio.wav", 3, stop)
+    assert not (tmp_path / "audio.wav").exists()
+    assert not list(tmp_path.glob(".partial-*"))
+
+
+def test_watchdog_kills_stalled_ffmpeg(tmp_path):
+    """ffmpeg blocked forever (reading a FIFO nobody writes to) is killed, not waited on."""
+    import os
+    import time as _time
+
+    from app.media import MediaError, run_ffmpeg
+
+    fifo = tmp_path / "never.fifo"
+    os.mkfifo(fifo)
+    started = _time.monotonic()
+    with pytest.raises(MediaError, match="stopped making progress"):
+        run_ffmpeg(["-f", "s16le", "-ar", "16000", "-ac", "1", "-i", str(fifo), str(tmp_path / "o.wav")], 10, stall_timeout_s=1)
+    assert _time.monotonic() - started < 10
+
+
+def test_aac_encoder_prefers_audiotoolbox_on_mac():
+    import sys
+
+    from app.media import aac_encoder
+
+    assert aac_encoder() in ("aac_at", "aac")
+    if sys.platform == "darwin":
+        assert aac_encoder() == "aac_at"

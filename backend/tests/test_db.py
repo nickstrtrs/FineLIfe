@@ -70,3 +70,24 @@ def test_deleting_lecture_cascades_to_jobs(engine):
         s.delete(lec)
         s.commit()
         assert s.exec(select(Job)).all() == []
+
+
+def test_new_columns_are_added_to_an_old_database(tmp_path):
+    """A DB created before `language` existed gets the column on startup."""
+    import sqlite3
+
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.execute(
+        "CREATE TABLE lecture (id VARCHAR PRIMARY KEY, title VARCHAR NOT NULL, original_filename VARCHAR NOT NULL,"
+        " media_path VARCHAR NOT NULL, kind VARCHAR NOT NULL, duration_s FLOAT NOT NULL, size_bytes INTEGER NOT NULL,"
+        " status VARCHAR NOT NULL, stage VARCHAR, error VARCHAR, created_at DATETIME NOT NULL)"
+    )
+    con.execute("INSERT INTO lecture VALUES ('a','Old','o.mp4','a/original.mp4','video',1,1,'uploaded',NULL,NULL,'2026-01-01')")
+    con.commit()
+    con.close()
+
+    engine = init_db(db)
+    with Session(engine) as s:
+        old = s.get(Lecture, "a")
+        assert old.title == "Old" and old.language is None

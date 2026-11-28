@@ -1,6 +1,7 @@
 """Lecture files on disk: data/lectures/<id>/original.<ext> (+ later audio.wav, frames/)."""
 
 import shutil
+import time
 from pathlib import Path
 from typing import BinaryIO
 
@@ -55,5 +56,13 @@ def save_original(lectures_dir: Path, lecture_id: str, src: BinaryIO, ext: str, 
 def delete_lecture_files(lectures_dir: Path, lecture_id: str) -> None:
     folder = lecture_dir(lectures_dir, lecture_id)
     # Guard: only ever delete a direct child of lectures_dir.
-    if folder.parent.resolve() == lectures_dir.resolve() and folder.is_dir():
-        shutil.rmtree(folder)
+    if folder.parent.resolve() != lectures_dir.resolve():
+        return
+    # A pipeline stage may still be writing here for a moment after cancel; retry briefly.
+    for _ in range(10):
+        if not folder.exists():
+            return
+        shutil.rmtree(folder, ignore_errors=True)
+        time.sleep(0.2)
+    if folder.exists():
+        shutil.rmtree(folder)  # raise the real error

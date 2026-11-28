@@ -2,6 +2,15 @@
 
 export type MediaKind = "video" | "audio";
 export type LectureStatus = "uploaded" | "processing" | "ready" | "failed";
+export type JobStatus = "pending" | "running" | "done" | "failed";
+
+export interface Job {
+  stage: string;
+  label: string;
+  status: JobStatus;
+  progress: number; // 0..1
+  error: string | null;
+}
 
 export interface Lecture {
   id: string;
@@ -13,8 +22,23 @@ export interface Lecture {
   status: LectureStatus;
   stage: string | null;
   error: string | null;
+  language: string | null;
   created_at: string; // ISO 8601, UTC
   media_url: string;
+  jobs: Job[];
+}
+
+export interface Segment {
+  idx: number;
+  start_s: number;
+  end_s: number;
+  text: string;
+}
+
+export interface Transcript {
+  lecture_id: string;
+  language: string | null;
+  segments: Segment[];
 }
 
 export const ACCEPTED_EXTENSIONS = [
@@ -50,6 +74,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const listLectures = () => request<Lecture[]>("/api/lectures");
 export const getLecture = (id: string) => request<Lecture>(`/api/lectures/${id}`);
 export const deleteLecture = (id: string) => request<void>(`/api/lectures/${id}`, { method: "DELETE" });
+export const retryLecture = (id: string) => request<Lecture>(`/api/lectures/${id}/retry`, { method: "POST" });
+export const getTranscript = (id: string) => request<Transcript>(`/api/lectures/${id}/transcript`);
 
 /**
  * Upload with progress. Uses XMLHttpRequest because fetch() has no upload-progress events.

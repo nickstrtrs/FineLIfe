@@ -1,7 +1,7 @@
 """Database tables.
 
-Phase 1 adds only `Lecture` and `Job`. The other tables in SPEC.md §4 arrive
-in the phase that first needs them.
+Tables are added in the phase that first needs them (SPEC.md §4):
+Phase 1 `Lecture`, `Job`; Phase 2 `Segment`.
 """
 
 from datetime import UTC, datetime
@@ -50,6 +50,7 @@ class Lecture(SQLModel, table=True):
     status: LectureStatus = LectureStatus.uploaded
     stage: str | None = None  # current or failed pipeline stage
     error: str | None = None
+    language: str | None = None  # detected by Whisper, e.g. "en"
     created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
@@ -63,3 +64,15 @@ class Job(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     started_at: datetime | None = None
     finished_at: datetime | None = None
+
+
+class Segment(SQLModel, table=True):
+    """One transcript line. Everything generated later points at `idx`."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    idx: int  # 0-based, in time order
+    start_s: float
+    end_s: float
+    text: str
+    words_json: str = "[]"  # [[word, start_s, end_s], ...]
