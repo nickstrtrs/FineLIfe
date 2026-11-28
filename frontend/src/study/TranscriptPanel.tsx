@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { getTranscript, type Lecture, type Segment } from "../api.ts";
+import type { Lecture, Segment } from "../api.ts";
 import { formatDuration } from "../format.ts";
 import { usePlayerControls, usePlayerTime } from "../player/PlayerContext.tsx";
+import { useStudyData } from "./StudyData.tsx";
 import { findActiveIndex, findMatches, highlightParts } from "./transcript.ts";
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -10,25 +11,10 @@ const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion:
  * Full transcript that follows playback: highlights the line being spoken,
  * keeps it in view (until the user scrolls away), searches, and seeks on click.
  */
-export default function TranscriptPanel({ lecture }: { lecture: Pick<Lecture, "id" | "status" | "error" | "jobs"> }) {
-  const [segments, setSegments] = useState<Segment[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  // The transcript exists once transcription is done, even while notes are still
-  // being written (or if writing them failed). The Study page polls while processing.
+export default function TranscriptPanel({ lecture }: { lecture: Pick<Lecture, "status" | "error" | "jobs"> }) {
+  // Loaded by the Study page as soon as transcription is done (even while notes are still being written).
+  const { segments, error: loadError } = useStudyData();
   const transcribed = lecture.jobs.some((j) => j.stage === "transcribe" && j.status === "done");
-
-  useEffect(() => {
-    if (!transcribed) return;
-    let cancelled = false;
-    getTranscript(lecture.id).then(
-      (t) => !cancelled && setSegments(t.segments),
-      (e: Error) => !cancelled && setLoadError(e.message),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [lecture.id, transcribed]);
 
   let body: React.ReactNode;
   if (!transcribed && lecture.status === "failed") {

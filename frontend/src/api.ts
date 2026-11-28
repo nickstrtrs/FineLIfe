@@ -41,6 +41,50 @@ export interface Transcript {
   segments: Segment[];
 }
 
+// Notes (mirrors backend/app/llm/schemas.py). Line numbers are transcript Segment.idx values.
+export interface KeyPoint {
+  text: string;
+  lines: number[];
+}
+export interface GlossaryTerm {
+  term: string;
+  definition: string;
+  line: number;
+}
+export interface Flashcard {
+  front: string;
+  back: string;
+  line: number;
+}
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+  line: number;
+}
+export interface TopicNotes {
+  summary: string;
+  key_points: KeyPoint[];
+  glossary: GlossaryTerm[];
+  flashcards: Flashcard[];
+  quiz: QuizQuestion[];
+}
+export interface Topic {
+  idx: number;
+  title: string;
+  one_line: string;
+  start_seg: number;
+  end_seg: number;
+  start_s: number;
+  end_s: number;
+  notes: TopicNotes | null;
+}
+export interface Notes {
+  lecture_id: string;
+  topics: Topic[];
+}
+
 export const ACCEPTED_EXTENSIONS = [
   "mp4", "m4v", "mov", "webm", "mkv",
   "mp3", "m4a", "aac", "wav", "ogg", "oga", "flac", "aiff", "aif",
@@ -76,6 +120,7 @@ export const getLecture = (id: string) => request<Lecture>(`/api/lectures/${id}`
 export const deleteLecture = (id: string) => request<void>(`/api/lectures/${id}`, { method: "DELETE" });
 export const retryLecture = (id: string) => request<Lecture>(`/api/lectures/${id}/retry`, { method: "POST" });
 export const getTranscript = (id: string) => request<Transcript>(`/api/lectures/${id}/transcript`);
+export const getNotes = (id: string) => request<Notes>(`/api/lectures/${id}/notes`);
 
 /**
  * Upload with progress. Uses XMLHttpRequest because fetch() has no upload-progress events.

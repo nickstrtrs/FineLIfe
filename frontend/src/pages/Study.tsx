@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { getLecture, retryLecture, type Lecture } from "../api.ts";
+import Timestamp from "../components/Timestamp.tsx";
+import TopicNav from "../components/TopicNav.tsx";
 import { formatDuration } from "../format.ts";
 import MediaPlayer from "../player/MediaPlayer.tsx";
-import Timestamp from "../components/Timestamp.tsx";
 import { PlayerProvider, usePlayerControls, usePlayerTime } from "../player/PlayerContext.tsx";
+import FlashcardsPanel from "../study/FlashcardsPanel.tsx";
+import GlossaryPanel from "../study/GlossaryPanel.tsx";
+import NotesPanel from "../study/NotesPanel.tsx";
+import { selectTopics } from "../study/notes.ts";
+import QuizPanel from "../study/QuizPanel.tsx";
+import { StudyDataProvider, useLoadStudyData } from "../study/StudyData.tsx";
 import TranscriptPanel from "../study/TranscriptPanel.tsx";
 
 const POLL_MS = 2000;
@@ -47,7 +54,47 @@ export default function Study() {
   }
   if (!lecture) return <p className="text-neutral-500">Loading…</p>;
 
+  return <StudyView lecture={lecture} onRetried={() => setReloadKey((k) => k + 1)} />;
+}
+
+const TABS = [
+  { id: "notes", label: "Notes", byTopic: true },
+  { id: "transcript", label: "Transcript", byTopic: false },
+  { id: "flashcards", label: "Flashcards", byTopic: true },
+  { id: "quiz", label: "Quiz", byTopic: true },
+  { id: "glossary", label: "Glossary", byTopic: false },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+function StudyView({ lecture, onRetried }: { lecture: Lecture; onRetried: () => void }) {
+  const data = useLoadStudyData(lecture);
+  const [params, setParams] = useSearchParams();
+  const hasTopics = (data.topics?.length ?? 0) > 0;
+
+  // Tab and topic live in the URL, so reloading or sharing the link keeps the view.
+  const tabParam = params.get("tab");
+  const tab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : hasTopics ? "notes" : "transcript";
+  const topicParam = params.get("topic");
+  const selected = topicParam !== null && data.topics?.some((t) => String(t.idx) === topicParam) ? Number(topicParam) : null;
+
+  const update = (changes: Record<string, string | null>) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(changes)) {
+          if (v === null) next.delete(k);
+          else next.set(k, v);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+
+  const shown = data.topics ? selectTopics(data.topics, selected) : [];
+  const tabMeta = TABS.find((t) => t.id === tab)!;
+
   return (
+    <StudyDataProvider value={data}>
     <PlayerProvider>
       <StartAtParam />
       <SavePosition lectureId={lecture.id} />
@@ -62,16 +109,88 @@ export default function Study() {
           </span>
           <ResumeChip lectureId={lecture.id} duration={lecture.duration_s} />
         </div>
-        <StatusBar lecture={lecture} onRetried={() => setReloadKey((k) => k + 1)} />
+        <StatusBar lecture={lecture} onRetried={onRetried} />
       </div>
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        <div className="lg:sticky lg:top-4">
+        {/* Sticky on phones too, so tapping a timestamp shows the video while you read. */}
+        <div className="sticky top-0 z-20 -mx-4 bg-neutral-50 px-4 py-2 lg:top-4 lg:mx-0 lg:p-0">
           <MediaPlayer lecture={lecture} />
         </div>
-        <TranscriptPanel lecture={lecture} />
+
+        <div className="min-w-0">
+          <TabBar tab={tab} onChange={(id) => update({ tab: id })} />
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-3">
+            {tabMeta.byTopic && hasTopics && (
+              <TopicNav topics={data.topics!} selected={selected} onSelect={(idx) => update({ topic: idx === null ? null : String(idx) })} />
+            )}
+            {tab === "transcript" ? (
+              <TranscriptPanel lecture={lecture} />
+            ) : !hasTopics ? (
+              <NoNotesYet lecture={lecture} />
+            ) : tab === "notes" ? (
+              <NotesPanel topics={shown} allTopics={data.topics!} status={lecture.status} />
+            ) : tab === "flashcards" ? (
+              <FlashcardsPanel key={`cards-${selected}`} topics={shown} />
+            ) : tab === "quiz" ? (
+              <QuizPanel key={`quiz-${selected}`} topics={shown} />
+            ) : (
+              <GlossaryPanel topics={data.topics!} />
+            )}
+          </div>
+        </div>
       </div>
     </PlayerProvider>
+    </StudyDataProvider>
+  );
+}
+
+/** Accessible tabs: arrow keys move between them (WAI-ARIA tabs pattern). */
+function TabBar({ tab, onChange }: { tab: TabId; onChange: (id: TabId) => void }) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const onKeyDown = (e: KeyboardEvent) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+    if (next === -1) return;
+    e.preventDefault();
+    onChange(TABS[next].id);
+    refs.current[TABS[next].id]?.focus();
+  };
+  return (
+    <div role="tablist" aria-label="Study views" onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-neutral-200">
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          ref={(el) => {
+            refs.current[t.id] = el;
+          }}
+          role="tab"
+          id={`tab-${t.id}`}
+          aria-selected={tab === t.id}
+          aria-controls={`panel-${t.id}`}
+          tabIndex={tab === t.id ? 0 : -1}
+          onClick={() => onChange(t.id)}
+          className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+            tab === t.id ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-500 hover:text-neutral-800"
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function NoNotesYet({ lecture }: { lecture: Lecture }) {
+  const outline = lecture.jobs.find((j) => j.stage === "outline");
+  const text =
+    lecture.status === "failed" && outline?.status !== "done"
+      ? "Notes haven’t been written for this lecture yet. Fix the problem above and press Retry. The transcript is ready to use."
+      : "Your notes are being written. The transcript is ready to use in the meantime.";
+  return (
+    <p role="status" className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-600">
+      {text}
+    </p>
   );
 }
 

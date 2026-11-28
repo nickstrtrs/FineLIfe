@@ -14,7 +14,7 @@ export default function MediaPlayer({ lecture }: { lecture: Pick<Lecture, "kind"
         playsInline
         preload="metadata"
         aria-label={`Lecture video: ${lecture.title}`}
-        className="aspect-video max-h-[45dvh] w-full rounded-xl bg-black lg:max-h-none"
+        className="aspect-video max-h-[32dvh] w-full rounded-xl bg-black lg:max-h-none"
       />
     );
   }
