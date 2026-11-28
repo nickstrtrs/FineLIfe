@@ -13,17 +13,17 @@ describe("sanitize", () => {
   });
   it("falls back to defaults for junk", () => {
     expect(sanitize(null)).toEqual(defaultSettings());
-    expect(sanitize({ theme: "neon" }).theme).toBe("system");
+    expect(sanitize({ theme: "neon" }).theme).toBe("light");
   });
 });
 
 describe("htmlAttributes", () => {
-  it("resolves the automatic theme from the system", () => {
-    expect(htmlAttributes(defaultSettings(), true).data.theme).toBe("dark");
-    expect(htmlAttributes(defaultSettings(), false).data.theme).toBe("light");
+  it("defaults to the light theme, and an old \"system\" setting becomes light", () => {
+    expect(htmlAttributes(defaultSettings()).data.theme).toBe("light");
+    expect(sanitize({ theme: "system" }).theme).toBe("light");
   });
   it("maps settings to data attributes and CSS variables", () => {
-    const { data, vars } = htmlAttributes({ ...defaultSettings(), textScale: 1.6, letterSpacing: 0.12, largeTargets: true }, false);
+    const { data, vars } = htmlAttributes({ ...defaultSettings(), textScale: 1.6, letterSpacing: 0.12, largeTargets: true });
     expect(data["large-targets"]).toBe("true");
     expect(data.layout).toBe("compact");
     expect(vars["--font-scale"]).toBe("1.6");
@@ -34,7 +34,7 @@ describe("htmlAttributes", () => {
 describe("AI suggestions", () => {
   const suggestion = {
     text_scale: 1.5, font: "dyslexia" as const, line_height: 1.9, letter_spacing: 0.08, word_spacing: 0.12, paragraph_spacing: 1.75,
-    theme: "system" as const, strong_focus: false, calm: false, focus_mode: false, large_targets: false, no_drag: false,
+    theme: "light" as const, strong_focus: false, calm: false, focus_mode: false, large_targets: false, no_drag: false,
     read_aloud: true, tts_rate: 1, literal: true,
   };
   it("become settings, and the differences are listed", () => {

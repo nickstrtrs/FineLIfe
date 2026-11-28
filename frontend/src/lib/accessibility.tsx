@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { storage } from "./storage";
 
-export type Theme = "system" | "light" | "dark" | "contrast";
+export type Theme = "light" | "dark" | "contrast";
 
 export interface A11ySettings {
   textScale: number; // 1-2: text size 100-200% (1.4.4)
@@ -34,7 +34,7 @@ export function defaultSettings(): A11ySettings {
     letterSpacing: 0,
     wordSpacing: 0,
     paragraphSpacing: 1,
-    theme: "system", // follows prefers-color-scheme
+    theme: "light",
     strongFocus: false,
     calm: Boolean(prefersReducedMotion()),
     focusMode: false,
@@ -70,7 +70,7 @@ export function sanitize(raw: unknown): A11ySettings {
     letterSpacing: clamp(r.letterSpacing, LIMITS.letterSpacing, d.letterSpacing),
     wordSpacing: clamp(r.wordSpacing, LIMITS.wordSpacing, d.wordSpacing),
     paragraphSpacing: clamp(r.paragraphSpacing, LIMITS.paragraphSpacing, d.paragraphSpacing),
-    theme: (["system", "light", "dark", "contrast"] as const).includes(r.theme as Theme) ? (r.theme as Theme) : d.theme,
+    theme: (["light", "dark", "contrast"] as const).includes(r.theme as Theme) ? (r.theme as Theme) : d.theme,
     strongFocus: bool("strongFocus"),
     calm: bool("calm"),
     focusMode: bool("focusMode"),
@@ -110,7 +110,7 @@ export type A11ySuggestionLike = {
   letter_spacing: number;
   word_spacing: number;
   paragraph_spacing: number;
-  theme: Theme;
+  theme: string; // the backend may still say "system"; sanitize() turns anything unknown into light
   strong_focus: boolean;
   calm: boolean;
   focus_mode: boolean;
@@ -127,11 +127,10 @@ export function changedKeys(before: A11ySettings, after: A11ySettings): (keyof A
 }
 
 /** The attributes and CSS variables to put on <html>. Pure, so it can be tested. */
-export function htmlAttributes(s: A11ySettings, systemDark: boolean): { data: Record<string, string>; vars: Record<string, string> } {
-  const theme = s.theme === "system" ? (systemDark ? "dark" : "light") : s.theme;
+export function htmlAttributes(s: A11ySettings): { data: Record<string, string>; vars: Record<string, string> } {
   return {
     data: {
-      theme,
+      theme: s.theme,
       font: s.font,
       calm: String(s.calm),
       "focus-mode": String(s.focusMode),
@@ -160,22 +159,12 @@ const A11yContext = createContext<A11yValue | null>(null);
 
 export function A11yProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<A11ySettings>(() => sanitize(storage.get<unknown>("a11y", null)));
-  const [systemDark, setSystemDark] = useState(() => Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches));
-
-  useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    if (!mq) return;
-    const onChange = () => setSystemDark(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
   useEffect(() => {
     const root = document.documentElement;
-    const { data, vars } = htmlAttributes(settings, systemDark);
+    const { data, vars } = htmlAttributes(settings);
     Object.entries(data).forEach(([k, v]) => root.setAttribute(`data-${k}`, v));
     Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
-  }, [settings, systemDark]);
+  }, [settings]);
 
   const update = useCallback((changes: Partial<A11ySettings>) => {
     setSettings((s) => {

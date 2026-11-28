@@ -1,34 +1,21 @@
-// "Fini", FineLife's own mascot (style guide §7): a round green sprout with big eyes,
-// flat thick shapes, 2-3 tones per shape. Its costume follows the student's interest.
+// "Fini", FineLife's own mascot: a plain light-blue circle (the same cyan as the main
+// buttons) with eyes and a smile. Its costume follows the student's interest.
 // Decorative: hidden from screen readers; anything it "says" is real text in <MascotSays>.
 
 import type { ReactNode } from "react";
 import type { MascotVariant } from "./mascotVariant";
 
 const C = {
-  body: "#58CC02",
-  shade: "#3F9200",
-  belly: "#A5EB5C",
-  ink: "#2B2B2B",
-  mouth: "#102B00",
+  body: "#5DD9F5", // = --btn-bg
+  shade: "#1A8FB0", // = --btn-shadow
+  ink: "#053340", // = --btn-ink
   cheek: "#FF86D0",
   white: "#FFFFFF",
   blue: "#1CB0F6",
-  blueDark: "#1287C2",
   yellow: "#FFC800",
   red: "#FF4B4B",
   grey: "#CFCFCF",
 };
-
-function Sprout() {
-  return (
-    <g>
-      <rect x="77" y="30" width="6" height="22" rx="3" fill={C.shade} />
-      <path d="M80 40 C 66 28, 52 34, 56 46 C 64 50, 76 48, 80 40 Z" fill={C.body} />
-      <path d="M80 36 C 94 22, 110 28, 106 40 C 98 46, 86 44, 80 36 Z" fill={C.belly} />
-    </g>
-  );
-}
 
 function Costume({ variant }: { variant: MascotVariant }) {
   switch (variant) {
@@ -111,7 +98,6 @@ function Costume({ variant }: { variant: MascotVariant }) {
 
 /** The mascot itself. `size` in rem. */
 export function Mascot({ variant = "sprout", size = 8, className = "" }: { variant?: MascotVariant; size?: number; className?: string }) {
-  const hasHeadgear = variant === "cooking" || variant === "animals" || variant === "dinosaur";
   return (
     <svg
       viewBox="0 0 160 160"
@@ -120,23 +106,18 @@ export function Mascot({ variant = "sprout", size = 8, className = "" }: { varia
       className={`mascot-bob shrink-0 ${className}`}
       style={{ width: `${size}rem`, height: `${size}rem` }}
     >
-      <ellipse cx="80" cy="146" rx="42" ry="6" fill="#000" opacity="0.08" />
-      {!hasHeadgear && <Sprout />}
+      <ellipse cx="80" cy="146" rx="40" ry="6" fill="#000" opacity="0.08" />
       {variant === "dinosaur" && <Costume variant="dinosaur" />}
-      <ellipse cx="62" cy="136" rx="13" ry="8" fill={C.shade} />
-      <ellipse cx="98" cy="136" rx="13" ry="8" fill={C.shade} />
-      <ellipse cx="80" cy="98" rx="46" ry="42" fill={C.shade} />
-      <ellipse cx="80" cy="92" rx="46" ry="42" fill={C.body} />
-      <ellipse cx="80" cy="108" rx="26" ry="19" fill={C.belly} />
-      <ellipse cx="64" cy="84" rx="12" ry="13" fill={C.white} />
-      <ellipse cx="96" cy="84" rx="12" ry="13" fill={C.white} />
-      <circle cx="66" cy="87" r="6" fill={C.ink} />
-      <circle cx="98" cy="87" r="6" fill={C.ink} />
-      <circle cx="68.5" cy="84" r="2.2" fill={C.white} />
-      <circle cx="100.5" cy="84" r="2.2" fill={C.white} />
-      <ellipse cx="52" cy="100" rx="7" ry="4.5" fill={C.cheek} opacity="0.7" />
-      <ellipse cx="108" cy="100" rx="7" ry="4.5" fill={C.cheek} opacity="0.7" />
-      <path d="M71 101 Q80 110 89 101" stroke={C.mouth} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+      {/* body: a circle with a solid bottom shadow, like the buttons */}
+      <circle cx="80" cy="98" r="44" fill={C.shade} />
+      <circle cx="80" cy="92" r="44" fill={C.body} />
+      {/* eyes */}
+      <ellipse cx="64" cy="84" rx="7" ry="9" fill={C.ink} />
+      <ellipse cx="96" cy="84" rx="7" ry="9" fill={C.ink} />
+      <circle cx="66.5" cy="80.5" r="2.4" fill={C.white} />
+      <circle cx="98.5" cy="80.5" r="2.4" fill={C.white} />
+      {/* smile */}
+      <path d="M66 102 Q80 116 94 102" stroke={C.ink} strokeWidth="5" strokeLinecap="round" fill="none" />
       {variant !== "dinosaur" && <Costume variant={variant} />}
     </svg>
   );

@@ -54,7 +54,7 @@ const SETTING_LABEL: Record<keyof A11ySettings, (t: Messages) => string> = {
 };
 
 const tileBase =
-  "flex min-h-[7rem] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 p-4 text-center font-bold shadow-[0_4px_0_var(--border-strong)]";
+  "relative flex min-h-[7rem] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 p-4 text-center font-bold shadow-[0_4px_0_var(--border-strong)]";
 const tileState = (selected: boolean) => (selected ? "border-blue bg-sky" : "border-line-strong bg-surface hover:bg-sunken");
 const micClass = (state: VoiceState) =>
   state === "idle" ? "" : "!border-error !bg-error !text-white shadow-[0_4px_0_#7a1a14]";
@@ -91,12 +91,8 @@ export default function Profile() {
               value={profile.name}
               onChange={(e) => saveProfile({ name: e.target.value.slice(0, 60) })}
               autoComplete="given-name"
-              aria-describedby={`${id}-name-hint`}
               className="mt-1 block min-h-[var(--target-min)] w-full max-w-sm rounded-tile border-2 border-line-input bg-surface px-3"
             />
-            <p id={`${id}-name-hint`} className="mt-1 text-small text-secondary">
-              {t.profile.nameHint}
-            </p>
           </div>
         </div>
       </Card>
@@ -110,7 +106,6 @@ export default function Profile() {
           <h2 id={`${id}-privacy`} className="text-h2 font-extrabold">
             {t.profile.privacyTitle}
           </h2>
-          <p className="mt-1 text-secondary">{t.profile.privacyBody}</p>
           <Button variant="danger" className="mt-4" onClick={() => setConfirmDelete(true)}>
             {t.profile.deleteAll}
           </Button>
@@ -131,12 +126,11 @@ export default function Profile() {
   );
 }
 
-/** "What makes studying hard?" -> the AI adjusts the accessibility settings (with consent, undoable). */
+/** "What makes studying hard?" -> the AI adjusts the accessibility settings (undoable). */
 function NeedsCard({ settings, update }: { settings: A11ySettings; update: (c: Partial<A11ySettings>) => void }) {
   const { t, locale } = useI18n();
   const id = useId();
   const [text, setText] = useState(""); // never stored
-  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ summary: string; changed: (keyof A11ySettings)[]; before: A11ySettings } | null>(null);
@@ -171,7 +165,6 @@ function NeedsCard({ settings, update }: { settings: A11ySettings; update: (c: P
         <h2 id={`${id}-needs`} className="text-h2 font-extrabold">
           {t.profile.needsTitle}
         </h2>
-        <p className="mt-1 max-w-[70ch] text-secondary">{t.profile.needsIntro}</p>
 
         <div className="mt-4">
           <label htmlFor={`${id}-text`} className="block font-bold">
@@ -195,21 +188,7 @@ function NeedsCard({ settings, update }: { settings: A11ySettings; update: (c: P
           </Button>
         )}
 
-        <label className="mt-4 flex max-w-[70ch] cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            aria-describedby={`${id}-privacy`}
-            className="mt-1 h-6 w-6 shrink-0 accent-[var(--text-link)]"
-          />
-          <span className="font-bold">{t.profile.needsConsent}</span>
-        </label>
-        <p id={`${id}-privacy`} className="mt-1 max-w-[70ch] pl-9 text-small text-secondary">
-          {t.profile.needsPrivacy}
-        </p>
-
-        <Button className="mt-4" onClick={() => void apply()} disabled={!text.trim() || !consent || busy || voice.state === "listening"}>
+        <Button className="mt-4" onClick={() => void apply()} disabled={!text.trim() || busy || voice.state === "listening"}>
           {busy && <Spinner />}
           {busy ? t.profile.needsWorking : t.profile.needsApply}
         </Button>
@@ -318,7 +297,6 @@ function InterestCard() {
         <h2 id={`${id}-interest`} className="text-h2 font-extrabold">
           {t.profile.interestTitle}
         </h2>
-        <p className="mt-1 text-secondary">{t.profile.interestIntro}</p>
         <p className="mt-2 font-bold" aria-live="polite">
           {interest ? t.profile.current(interest) : t.profile.none}
         </p>
@@ -346,7 +324,6 @@ function InterestCard() {
               onClick={voice.press}
               disabled={thinking}
               aria-pressed={voice.state !== "idle"}
-              aria-describedby={`${id}-voice-privacy`}
               className={`${tileBase} ${voice.state === "idle" ? tileState(Boolean(own)) : micClass(voice.state)}`}
             >
               <span aria-hidden="true" className={`text-[2.5rem] leading-none ${voice.state === "listening" ? "animate-pulse" : ""}`}>
@@ -365,11 +342,6 @@ function InterestCard() {
         </div>
 
         {!voice.supported && <p className="mt-3 text-small text-secondary">{t.profile.voiceUnsupported}</p>}
-        {voice.supported && (
-          <p id={`${id}-voice-privacy`} className="mt-3 text-small text-secondary">
-            {t.profile.voicePrivacy}
-          </p>
-        )}
         {error && (
           <p role="alert" className="mt-3 text-error">
             <span aria-hidden="true">✗ </span>

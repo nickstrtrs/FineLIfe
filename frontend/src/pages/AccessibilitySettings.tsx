@@ -78,7 +78,6 @@ export default function AccessibilitySettings() {
           value={s.theme}
           onChange={(theme) => update({ theme })}
           options={[
-            { value: "system", label: t.a11y.themeSystem, icon: "◐" },
             { value: "light", label: t.a11y.themeLight, icon: "☀" },
             { value: "dark", label: t.a11y.themeDark, icon: "☾" },
             { value: "contrast", label: t.a11y.themeContrast, icon: "◼" },
