@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,  # `ANTHROPIC_API_KEY=` (blank, as in .env.example) counts as unset
         extra="ignore",
     )
 
@@ -48,6 +49,12 @@ class Settings(BaseSettings):
 
     def ensure_dirs(self) -> None:
         self.lectures_dir.mkdir(parents=True, exist_ok=True)
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
+        # The project's .env wins over shell variables: a stale ANTHROPIC_API_KEY
+        # exported by another tool must not silently shadow the key set for this app.
+        return init_settings, dotenv_settings, env_settings, file_secret_settings
 
     def require_api_key(self) -> str:
         if not self.anthropic_api_key:

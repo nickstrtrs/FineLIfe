@@ -30,10 +30,10 @@ class FakeTranscriber:
         on_progress(0.5)
         if self.error:
             raise self.error
-        segs = [
-            TranscriptSegment(i, i + 0.9, f"Sentence number {i}.", (Word("Sentence", i, i + 0.4),))
-            for i in range(2)
-        ]
+        segs = []
+        for i in range(2):
+            words = (Word(" Sentence", i, i + 0.4), Word(" number", i + 0.4, i + 0.7), Word(f" {i}.", i + 0.7, i + 0.9))
+            segs.append(TranscriptSegment(i, i + 0.9, f"Sentence number {i}.", words))
         on_progress(1.0)
         return Transcript(language="en", segments=segs)
 
@@ -45,8 +45,46 @@ def fake_transcriber(monkeypatch) -> FakeTranscriber:
     return fake
 
 
+class FakeLLM:
+    """Stands in for Claude. Answers from the line ranges in the task text:
+    the outline splits the transcript into two topics; notes cite the topic's lines."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.fail: dict[str, Exception] = {}  # purpose -> error to raise (once)
+
+    def structured(self, prompt, schema, *, purpose, lecture_id, effort="medium", max_tokens=0):
+        import re
+
+        from app.llm.schemas import Flashcard, GlossaryTerm, KeyPoint, Outline, OutlineTopic, QuizQuestion, TopicNotes
+
+        self.calls.append(purpose)
+        if purpose in self.fail:
+            raise self.fail.pop(purpose)
+        if schema is Outline:
+            last = int(re.search(r"lines L0 to L(\d+)", prompt.task).group(1))
+            mid = last // 2
+            ranges = [(0, mid), (mid + 1, last)] if last >= 1 else [(0, 0)]
+            return Outline(topics=[OutlineTopic(title=f"Topic {i}", one_line="About it.", start_line=a, end_line=b) for i, (a, b) in enumerate(ranges)])
+        a, b = map(int, re.search(r"covers lines L(\d+) to L(\d+)", prompt.task).groups())
+        return TopicNotes(
+            summary=f"Summary of lines {a}-{b}.",
+            key_points=[KeyPoint(text="A key point.", lines=[a])],
+            glossary=[GlossaryTerm(term="Packet", definition="A unit of data.", line=a)],  # same term in every topic
+            flashcards=[Flashcard(front="Q?", back="A.", line=b)],
+            quiz=[QuizQuestion(question="Which?", options=["w", "x", "y", "z"], correct_index=2, explanation="Because.", line=a)],
+        )
+
+
 @pytest.fixture
-def client(settings, fake_transcriber):
+def fake_llm(monkeypatch) -> FakeLLM:
+    fake = FakeLLM()
+    monkeypatch.setattr("app.llm.client.get_llm", lambda settings, engine: fake)
+    return fake
+
+
+@pytest.fixture
+def client(settings, fake_transcriber, fake_llm):
     """API client wired to isolated settings, a temp database and a fake transcriber.
     The real pipeline worker runs (ffmpeg stages are real; only Whisper is faked)."""
     from app.main import app

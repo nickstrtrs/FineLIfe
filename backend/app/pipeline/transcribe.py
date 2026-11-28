@@ -11,7 +11,7 @@ from sqlmodel import delete
 from app.jobs import StageContext, StageError
 from app.models import Lecture, Segment
 from app.pipeline.prepare import AUDIO_FILE
-from app.transcribe import TranscriptSegment, get_transcriber
+from app.transcribe import TranscriptSegment, Word, get_transcriber
 
 MAX_REPEATS = 2  # identical consecutive lines kept; more is a Whisper repetition loop
 MIN_SEGMENT_S = 0.05
@@ -75,6 +75,77 @@ def drop_silent_segments(segments: list[TranscriptSegment], audio: Path) -> list
         return [s for s in segments if peak_dbfs(wav, s.start, s.end) > SILENCE_DBFS]
 
 
+# ---------- sentence lines ----------
+# Whisper's segments follow its 30 s decoding windows, so they often stop
+# mid-sentence. Rebuild lines from word timestamps so each line is a sentence.
+
+MAX_LINE_WORDS = 40  # a very long sentence is split (at a comma if possible)
+MIN_SPLIT_WORDS = 8  # ...but never into a fragment shorter than this
+LONG_PAUSE_S = 2.5  # a pause this long ends a line even without punctuation
+SENTENCE_END = (".", "?", "!", "…", '."', '?"', '!"', ".”", "?”", "!”")
+ABBREVIATIONS = {
+    "e.g.", "i.e.", "etc.", "vs.", "cf.", "approx.", "dr.", "mr.", "mrs.", "ms.", "prof.",
+    "st.", "no.", "fig.", "eq.", "al.", "u.s.", "u.k.", "a.m.", "p.m.", "inc.", "ltd.",
+}
+
+
+def _ends_sentence(word: str) -> bool:
+    w = word.strip()
+    if not w.endswith(SENTENCE_END):
+        return False
+    lower = w.lower().strip("\"'“”()")
+    if lower in ABBREVIATIONS:
+        return False
+    return not (len(lower) == 2 and lower[0].isalpha())  # an initial like "J."
+
+
+def _line(words: list[Word]) -> TranscriptSegment:
+    text = " ".join("".join(w.text for w in words).split())  # Whisper words carry their own leading spaces
+    return TranscriptSegment(start=words[0].start, end=max(w.end for w in words), text=text, words=tuple(words))
+
+
+def _split_long(words: list[Word]) -> list[list[Word]]:
+    """Split an over-long run of words, preferring the last comma that leaves sensible halves."""
+    out: list[list[Word]] = []
+    while len(words) > MAX_LINE_WORDS:
+        cut = next(
+            (i + 1 for i in range(MAX_LINE_WORDS - 1, MIN_SPLIT_WORDS - 1, -1) if words[i].text.strip().endswith((",", ";", ":"))),
+            MAX_LINE_WORDS,
+        )
+        out.append(words[:cut])
+        words = words[cut:]
+    if words:
+        out.append(words)
+    return out
+
+
+def sentence_lines(segments: list[TranscriptSegment]) -> list[TranscriptSegment]:
+    """Regroup words into one line per sentence. Segments without word timings are kept as they are."""
+    lines: list[TranscriptSegment] = []
+    current: list[Word] = []
+
+    def flush() -> None:
+        nonlocal current
+        for chunk in _split_long(current):
+            if _norm("".join(w.text for w in chunk)):
+                lines.append(_line(chunk))
+        current = []
+
+    for seg in segments:
+        if not seg.words:
+            flush()
+            lines.append(seg)
+            continue
+        for w in seg.words:
+            if current and w.start - current[-1].end >= LONG_PAUSE_S:
+                flush()
+            current.append(w)
+            if _ends_sentence(w.text):
+                flush()
+    flush()
+    return lines
+
+
 def transcribe_lecture(ctx: StageContext) -> None:
     audio = ctx.dir / AUDIO_FILE
     if not audio.is_file():
@@ -86,7 +157,7 @@ def transcribe_lecture(ctx: StageContext) -> None:
         duration = lec.duration_s
 
     result = get_transcriber(ctx.settings.whisper_model).transcribe(audio, ctx.report)
-    segments = drop_silent_segments(clean_segments(result.segments, duration), audio)
+    segments = sentence_lines(drop_silent_segments(clean_segments(result.segments, duration), audio))
     if not segments:
         raise StageError("No speech was found in this recording.")
 

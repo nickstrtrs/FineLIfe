@@ -118,3 +118,68 @@ def test_drops_segments_over_silence_keeps_speechlike_audio(tmp_path):
     )
     segs = [seg(0.2, 1.8, "Thank you."), seg(2.2, 3.8, "Real speech."), seg(4.2, 5.8, "Ghost words.")]
     assert [s.text for s in drop_silent_segments(segs, wav)] == ["Real speech."]
+
+
+# ---------- sentence lines ----------
+
+from app.pipeline.transcribe import MAX_LINE_WORDS, sentence_lines  # noqa: E402
+from app.transcribe import Word  # noqa: E402
+
+
+def words_seg(text: str, start: float, step: float = 0.3) -> TranscriptSegment:
+    """A Whisper-style segment: words carry a leading space, evenly timed."""
+    ws = tuple(Word(f" {w}", start + i * step, start + i * step + 0.25) for i, w in enumerate(text.split()))
+    return TranscriptSegment(ws[0].start, ws[-1].end, text, ws)
+
+
+def texts(lines):
+    return [line.text for line in lines]
+
+
+def test_rejoins_sentences_split_across_whisper_segments():
+    segs = [
+        words_seg("Routers read that address to decide", 0),
+        words_seg("where a packet goes next. But IP makes no promises.", 3),
+    ]
+    out = sentence_lines(segs)
+    assert texts(out) == ["Routers read that address to decide where a packet goes next.", "But IP makes no promises."]
+    assert out[0].start == 0 and out[0].end == segs[1].words[4].end  # "next." ends line 1
+    assert out[1].start == segs[1].words[5].start  # "But"
+
+
+def test_questions_and_exclamations_end_lines():
+    assert texts(sentence_lines([words_seg("Why does it matter? Because packets get lost! Right.", 0)])) == [
+        "Why does it matter?", "Because packets get lost!", "Right."]
+
+
+def test_abbreviations_and_initials_do_not_end_lines():
+    out = sentence_lines([words_seg("Protocols, e.g. TCP, were designed by Vint G. Cerf in the U.S. long ago.", 0)])
+    assert texts(out) == ["Protocols, e.g. TCP, were designed by Vint G. Cerf in the U.S. long ago."]
+
+
+def test_long_pause_ends_a_line_without_punctuation():
+    segs = [words_seg("so that is the first part", 0), words_seg("now the second part.", 10)]
+    assert texts(sentence_lines(segs)) == ["so that is the first part", "now the second part."]
+
+
+def test_very_long_sentence_splits_at_a_comma():
+    long = " ".join(f"w{i}," if i == 30 else f"w{i}" for i in range(60)) + "."
+    out = sentence_lines([words_seg(long, 0)])
+    assert len(out) == 2
+    assert out[0].text.endswith("w30,") and len(out[0].words) == 31
+    assert all(len(line.words) <= MAX_LINE_WORDS for line in out)
+
+
+def test_very_long_sentence_without_commas_hard_splits():
+    out = sentence_lines([words_seg(" ".join(f"w{i}" for i in range(100)) + ".", 0)])
+    assert [len(line.words) for line in out] == [40, 40, 20]
+
+
+def test_segments_without_word_timings_are_kept():
+    plain = TranscriptSegment(5, 7, "No word timings here.")
+    out = sentence_lines([words_seg("First one.", 0), plain, words_seg("Last one.", 8)])
+    assert texts(out) == ["First one.", "No word timings here.", "Last one."]
+
+
+def test_trailing_text_without_punctuation_is_kept():
+    assert texts(sentence_lines([words_seg("and that is all for today", 0)])) == ["and that is all for today"]

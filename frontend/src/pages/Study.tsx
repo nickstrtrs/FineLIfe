@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { getLecture, type Lecture } from "../api.ts";
+import { getLecture, retryLecture, type Lecture } from "../api.ts";
 import { formatDuration } from "../format.ts";
 import MediaPlayer from "../player/MediaPlayer.tsx";
 import Timestamp from "../components/Timestamp.tsx";
@@ -13,6 +13,8 @@ export default function Study() {
   const { id = "" } = useParams();
   const [lecture, setLecture] = useState<Lecture | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +33,7 @@ export default function Study() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (error && !lecture) {
     return (
@@ -60,6 +62,7 @@ export default function Study() {
           </span>
           <ResumeChip lectureId={lecture.id} duration={lecture.duration_s} />
         </div>
+        <StatusBar lecture={lecture} onRetried={() => setReloadKey((k) => k + 1)} />
       </div>
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -69,6 +72,43 @@ export default function Study() {
         <TranscriptPanel lecture={lecture} />
       </div>
     </PlayerProvider>
+  );
+}
+
+/** Shows what's still running (or what failed) while the transcript is already usable. */
+function StatusBar({ lecture, onRetried }: { lecture: Lecture; onRetried: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (lecture.status === "ready") return null;
+
+  if (lecture.status === "failed") {
+    const retry = async () => {
+      setBusy(true);
+      try {
+        await retryLecture(lecture.id);
+        onRetried();
+      } catch (e) {
+        window.alert((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <span className="min-w-0 flex-1">{lecture.error}</span>
+        <button onClick={retry} disabled={busy} className="rounded-lg bg-neutral-900 px-3 py-1.5 text-white disabled:opacity-50">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const running = lecture.jobs.find((j) => j.status === "running") ?? lecture.jobs.find((j) => j.status === "pending");
+  if (!running) return null;
+  return (
+    <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+      {running.label}… {Math.round(running.progress * 100)}%
+      {["outline", "notes"].includes(running.stage) && " · the transcript is ready to use while your notes are written."}
+    </p>
   );
 }
 

@@ -10,13 +10,16 @@ const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion:
  * Full transcript that follows playback: highlights the line being spoken,
  * keeps it in view (until the user scrolls away), searches, and seeks on click.
  */
-export default function TranscriptPanel({ lecture }: { lecture: Pick<Lecture, "id" | "status" | "error"> }) {
+export default function TranscriptPanel({ lecture }: { lecture: Pick<Lecture, "id" | "status" | "error" | "jobs"> }) {
   const [segments, setSegments] = useState<Segment[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // (Re)load when the lecture becomes ready (the Study page polls while processing).
+  // The transcript exists once transcription is done, even while notes are still
+  // being written (or if writing them failed). The Study page polls while processing.
+  const transcribed = lecture.jobs.some((j) => j.stage === "transcribe" && j.status === "done");
+
   useEffect(() => {
-    if (lecture.status !== "ready") return;
+    if (!transcribed) return;
     let cancelled = false;
     getTranscript(lecture.id).then(
       (t) => !cancelled && setSegments(t.segments),
@@ -25,12 +28,12 @@ export default function TranscriptPanel({ lecture }: { lecture: Pick<Lecture, "i
     return () => {
       cancelled = true;
     };
-  }, [lecture.id, lecture.status]);
+  }, [lecture.id, transcribed]);
 
   let body: React.ReactNode;
-  if (lecture.status === "failed") {
-    body = <Message tone="error">This lecture couldn’t be processed: {lecture.error}</Message>;
-  } else if (lecture.status !== "ready") {
+  if (!transcribed && lecture.status === "failed") {
+    body = <Message tone="error">This lecture couldn’t be transcribed: {lecture.error}</Message>;
+  } else if (!transcribed) {
     body = <Message>Transcribing… the transcript will appear here when it’s ready.</Message>;
   } else if (loadError) {
     body = <Message tone="error">Could not load the transcript: {loadError}</Message>;

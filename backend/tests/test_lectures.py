@@ -25,7 +25,7 @@ def test_upload_video(client, settings, video):
     assert body["title"] == "Week 3 TCP"  # from the filename
     assert body["kind"] == "video"
     assert body["status"] in ("processing", "ready")
-    assert [j["stage"] for j in body["jobs"]] == ["probe", "extract_audio", "transcribe"]
+    assert [j["stage"] for j in body["jobs"]] == ["probe", "extract_audio", "transcribe", "outline", "notes"]
     assert body["jobs"][0]["label"] == "Preparing media"
     assert body["duration_s"] == pytest.approx(3, abs=0.2)
     assert body["size_bytes"] == video.stat().st_size
@@ -109,7 +109,7 @@ def test_failed_transcription_then_retry(client, fake_transcriber, video):
     assert failed["status"] == "failed"
     assert failed["stage"] == "transcribe"
     assert failed["error"] == "Whisper fell over"
-    assert [j["status"] for j in failed["jobs"]] == ["done", "done", "failed"]
+    assert [j["status"] for j in failed["jobs"]] == ["done", "done", "failed", "pending", "pending"]
 
     fake_transcriber.error = None
     r = client.post(f"/api/lectures/{lec['id']}/retry")
@@ -158,3 +158,57 @@ def test_delete_removes_row_and_files(client, settings, video):
     assert client.get(f"/api/lectures/{lec['id']}").status_code == 404
     assert not (settings.lectures_dir / lec["id"]).exists()
     assert client.delete(f"/api/lectures/{lec['id']}").status_code == 404
+
+
+# ---------- notes (fake Claude) ----------
+
+def test_pipeline_produces_notes(client, fake_llm, video):
+    lec = upload(client, video).json()
+    assert wait_for_status(client, lec["id"])["status"] == "ready"
+    assert fake_llm.calls[0] == "outline"  # writes the cache the notes calls then read
+    assert sorted(fake_llm.calls[1:]) == ["notes:0", "notes:1"]  # parallel: any order
+
+    n = client.get(f"/api/lectures/{lec['id']}/notes").json()
+    assert [(t["start_seg"], t["end_seg"]) for t in n["topics"]] == [(0, 0), (1, 1)]
+    assert n["topics"][1]["start_s"] == 1.0 and n["topics"][1]["end_s"] == 1.9
+    first, second = (t["notes"] for t in n["topics"])
+    assert first["summary"] == "Summary of lines 0-0."
+    assert first["quiz"][0]["correct_index"] == 2
+    # the same glossary term from both topics is kept only in the first
+    assert [g["term"] for g in first["glossary"]] == ["Packet"] and second["glossary"] == []
+
+
+def test_notes_failure_keeps_finished_topics_and_retry_finishes(client, fake_llm, video):
+    from app.llm.client import LLMError
+
+    fake_llm.fail["notes:1"] = LLMError("Claude declined to write notes for part of this lecture.")
+    lec = upload(client, video).json()
+    failed = wait_for_status(client, lec["id"])
+    assert failed["status"] == "failed" and failed["stage"] == "notes"
+    assert "Notes failed for 1 of 2 topics" in failed["error"] and "declined" in failed["error"]
+    topics = client.get(f"/api/lectures/{lec['id']}/notes").json()["topics"]
+    assert topics[0]["notes"] is not None and topics[1]["notes"] is None
+
+    calls_before = list(fake_llm.calls)
+    client.post(f"/api/lectures/{lec['id']}/retry")
+    assert wait_for_status(client, lec["id"])["status"] == "ready"
+    assert fake_llm.calls[len(calls_before):] == ["notes:1"]  # only the missing topic is redone
+
+
+def test_missing_api_key_fails_at_outline_with_clear_message(client, monkeypatch, video):
+    from app.llm.client import ClaudeClient
+
+    monkeypatch.setattr("app.llm.client.get_llm", lambda settings, engine: ClaudeClient(settings, engine))
+    lec = upload(client, video).json()
+    failed = wait_for_status(client, lec["id"])
+    assert failed["status"] == "failed" and failed["stage"] == "outline"
+    assert "No Anthropic API key" in failed["error"]
+    # the transcript is still there to study
+    assert client.get(f"/api/lectures/{lec['id']}/transcript").json()["segments"]
+
+
+def test_usage_endpoint(client, video):
+    lec = upload(client, video).json()
+    wait_for_status(client, lec["id"])
+    u = client.get(f"/api/lectures/{lec['id']}/usage").json()
+    assert u == {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cost_usd": 0.0}

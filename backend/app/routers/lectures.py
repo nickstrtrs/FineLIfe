@@ -1,4 +1,4 @@
-"""Lecture routes: upload, list, get, delete, retry, media (HTTP Range), transcript."""
+"""Lecture routes: upload, list, get, delete, retry, media (HTTP Range), transcript, notes, usage."""
 
 from collections import defaultdict
 from datetime import datetime
@@ -14,7 +14,8 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.jobs import Worker
 from app.media import MediaError, probe
-from app.models import Job, JobStatus, Lecture, LectureStatus, MediaKind, Segment, new_id
+from app.llm.schemas import TopicNotes
+from app.models import Job, JobStatus, Lecture, LectureStatus, LlmCall, MediaKind, Segment, Topic, new_id
 from app.pipeline import PIPELINE
 
 router = APIRouter(prefix="/api/lectures", tags=["lectures"])
@@ -83,6 +84,31 @@ class TranscriptOut(BaseModel):
     lecture_id: str
     language: str | None
     segments: list[SegmentOut]
+
+
+class TopicOut(BaseModel):
+    idx: int
+    title: str
+    one_line: str
+    start_seg: int
+    end_seg: int
+    start_s: float
+    end_s: float
+    notes: TopicNotes | None  # None until the notes stage has written this topic
+
+
+class NotesOut(BaseModel):
+    lecture_id: str
+    topics: list[TopicOut]
+
+
+class UsageOut(BaseModel):
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    cost_usd: float
 
 
 # ---------- helpers ----------
@@ -223,4 +249,45 @@ def lecture_transcript(lecture_id: str, session: Session = Depends(get_session))
         lecture_id=lecture_id,
         language=lec.language,
         segments=[SegmentOut(idx=r.idx, start_s=r.start_s, end_s=r.end_s, text=r.text) for r in rows],
+    )
+
+
+@router.get("/{lecture_id}/notes")
+def lecture_notes(lecture_id: str, session: Session = Depends(get_session)) -> NotesOut:
+    _get_or_404(session, lecture_id)
+    topics = session.exec(select(Topic).where(Topic.lecture_id == lecture_id).order_by(col(Topic.idx))).all()
+    times = {
+        s.idx: (s.start_s, s.end_s)
+        for s in session.exec(select(Segment).where(Segment.lecture_id == lecture_id))
+    }
+    return NotesOut(
+        lecture_id=lecture_id,
+        topics=[
+            TopicOut(
+                idx=t.idx,
+                title=t.title,
+                one_line=t.one_line,
+                start_seg=t.start_seg,
+                end_seg=t.end_seg,
+                start_s=times.get(t.start_seg, (0.0, 0.0))[0],
+                end_s=times.get(t.end_seg, (0.0, 0.0))[1],
+                notes=TopicNotes.model_validate_json(t.notes_json) if t.notes_json else None,
+            )
+            for t in topics
+        ],
+    )
+
+
+@router.get("/{lecture_id}/usage")
+def lecture_usage(lecture_id: str, session: Session = Depends(get_session)) -> UsageOut:
+    """Claude tokens and cost spent on this lecture (all calls, including retries)."""
+    _get_or_404(session, lecture_id)
+    rows = session.exec(select(LlmCall).where(LlmCall.lecture_id == lecture_id)).all()
+    return UsageOut(
+        calls=len(rows),
+        input_tokens=sum(r.input_tokens for r in rows),
+        output_tokens=sum(r.output_tokens for r in rows),
+        cache_read_tokens=sum(r.cache_read_tokens for r in rows),
+        cache_write_tokens=sum(r.cache_write_tokens for r in rows),
+        cost_usd=round(sum(r.cost_usd for r in rows), 4),
     )

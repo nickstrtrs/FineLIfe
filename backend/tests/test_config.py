@@ -37,3 +37,24 @@ def test_paths_and_dirs(tmp_path):
 def test_app_starts_without_key(client, settings):
     assert settings.anthropic_api_key is None
     assert client.get("/api/health").json() == {"ok": True}
+
+
+def test_dotenv_key_wins_over_shell_variable(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("ANTHROPIC_API_KEY=from-dotenv\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "stale-shell-value")
+    assert Settings(_env_file=env, data_dir=tmp_path).anthropic_api_key == "from-dotenv"
+
+
+def test_shell_variable_used_when_dotenv_has_no_key(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("# nothing here\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-shell")
+    assert Settings(_env_file=env, data_dir=tmp_path).anthropic_api_key == "from-shell"
+
+
+def test_blank_dotenv_key_does_not_hide_shell_key(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("ANTHROPIC_API_KEY=\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-shell")
+    assert Settings(_env_file=env, data_dir=tmp_path).anthropic_api_key == "from-shell"

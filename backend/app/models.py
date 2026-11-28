@@ -1,7 +1,7 @@
 """Database tables.
 
 Tables are added in the phase that first needs them (SPEC.md §4):
-Phase 1 `Lecture`, `Job`; Phase 2 `Segment`.
+Phase 1 `Lecture`, `Job`; Phase 2 `Segment`; Phase 4 `Topic`, `LlmCall`.
 """
 
 from datetime import UTC, datetime
@@ -64,6 +64,37 @@ class Job(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     started_at: datetime | None = None
     finished_at: datetime | None = None
+
+
+class Topic(SQLModel, table=True):
+    """A contiguous range of transcript lines. `notes_json` is filled by the notes stage."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    idx: int
+    title: str
+    one_line: str = ""
+    start_seg: int  # first Segment.idx (inclusive)
+    end_seg: int  # last Segment.idx (inclusive)
+    notes_json: str | None = None  # TopicNotes as JSON
+
+
+class LlmCall(SQLModel, table=True):
+    """One Claude API call, for measuring cost."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str | None = Field(default=None, foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    purpose: str  # "outline", "notes:3", ...
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    cost_usd: float = 0.0
+    duration_s: float = 0.0
+    stop_reason: str | None = None
+    request_id: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class Segment(SQLModel, table=True):
