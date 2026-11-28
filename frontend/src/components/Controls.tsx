@@ -66,7 +66,7 @@ export function Stepper({
 }) {
   const t = useT();
   const id = useId();
-  const set = (v: number) => onChange(Number(Math.min(max, Math.max(min, Math.round(v / step) * step)).toFixed(3)));
+  const set = (v: number) => onChange(Number(Math.min(max, Math.max(min, min + Math.round((v - min) / step) * step)).toFixed(3)));
   const stepButton =
     "inline-flex min-h-[var(--target-min)] min-w-[var(--target-min)] items-center justify-center rounded-tile border-2 border-line-strong bg-surface text-h2 font-bold leading-none shadow-[0_4px_0_var(--border-strong)] active:translate-y-1 active:shadow-none disabled:text-disabled disabled:shadow-none";
   return (
@@ -113,7 +113,7 @@ export function ChoiceGroup<T extends string>({
           return (
             <label
               key={o.value}
-              className={`flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 rounded-tile border-2 px-4 py-3 font-bold shadow-[0_4px_0_var(--border-strong)] has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid ${
+              className={`relative flex min-h-[var(--target-min)] cursor-pointer items-center gap-3 rounded-tile border-2 px-4 py-3 font-bold shadow-[0_4px_0_var(--border-strong)] has-[:focus-visible]:outline-[length:var(--focus-width)] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:focus-visible]:outline-solid ${
                 checked ? "border-blue bg-sky" : "border-line-strong bg-surface hover:bg-sunken"
               }`}
             >

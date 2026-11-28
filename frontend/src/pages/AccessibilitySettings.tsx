@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, buttonClass } from "../components/Button";
+import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { ChoiceGroup, Stepper, Switch } from "../components/Controls";
 import { useI18n } from "../i18n/I18nProvider";
@@ -32,7 +32,6 @@ export default function AccessibilitySettings() {
   const { t, locale, formatNumber } = useI18n();
   const { settings: s, update, reset } = useA11y();
   const pct = (v: number) => formatNumber(v, { style: "percent", maximumFractionDigits: 0 });
-  const em = (v: number) => `${formatNumber(v, { maximumFractionDigits: 2 })} em`;
   const times = (v: number) => t.a11y.times(formatNumber(v, { maximumFractionDigits: 2 }));
   const tts = speechSynthesisSupported();
 
@@ -40,20 +39,6 @@ export default function AccessibilitySettings() {
     <div className="space-y-6">
       <PageTitle>{t.a11y.title}</PageTitle>
       <p className="max-w-[70ch] text-secondary">{t.a11y.intro}</p>
-
-      <section aria-labelledby="a11y-preview">
-        <div className="rounded-card border-2 border-dashed border-line-input bg-sky p-6">
-          <h2 id="a11y-preview" className="text-h3 font-extrabold">
-            {t.a11y.preview}
-          </h2>
-          <p className="mt-2 max-w-[70ch]">{t.a11y.previewText}</p>
-          <p className="max-w-[70ch]">{t.home.mascotBack}</p>
-          {/* A picture of a button (not a control), to preview the look */}
-          <span aria-hidden="true" className={`${buttonClass()} mt-4`}>
-            {t.a11y.previewButton}
-          </span>
-        </div>
-      </section>
 
       <Section title={t.a11y.textSection}>
         <Stepper label={t.a11y.textSize} value={s.textScale} min={LIMITS.textScale[0]} max={LIMITS.textScale[1]} step={LIMITS.textScale[2]} format={pct} onChange={(v) => update({ textScale: v })} />
@@ -67,8 +52,8 @@ export default function AccessibilitySettings() {
           ]}
         />
         <Stepper label={t.a11y.lineHeight} value={s.lineHeight} min={LIMITS.lineHeight[0]} max={LIMITS.lineHeight[1]} step={LIMITS.lineHeight[2]} format={times} onChange={(v) => update({ lineHeight: v })} />
-        <Stepper label={t.a11y.letterSpacing} value={s.letterSpacing} min={LIMITS.letterSpacing[0]} max={LIMITS.letterSpacing[1]} step={LIMITS.letterSpacing[2]} format={em} onChange={(v) => update({ letterSpacing: v })} />
-        <Stepper label={t.a11y.wordSpacing} value={s.wordSpacing} min={LIMITS.wordSpacing[0]} max={LIMITS.wordSpacing[1]} step={LIMITS.wordSpacing[2]} format={em} onChange={(v) => update({ wordSpacing: v })} />
+        <Stepper label={t.a11y.letterSpacing} value={s.letterSpacing} min={LIMITS.letterSpacing[0]} max={LIMITS.letterSpacing[1]} step={LIMITS.letterSpacing[2]} format={pct} onChange={(v) => update({ letterSpacing: v })} />
+        <Stepper label={t.a11y.wordSpacing} value={s.wordSpacing} min={LIMITS.wordSpacing[0]} max={LIMITS.wordSpacing[1]} step={LIMITS.wordSpacing[2]} format={pct} onChange={(v) => update({ wordSpacing: v })} />
         <Stepper label={t.a11y.paragraphSpacing} value={s.paragraphSpacing} min={LIMITS.paragraphSpacing[0]} max={LIMITS.paragraphSpacing[1]} step={LIMITS.paragraphSpacing[2]} format={times} onChange={(v) => update({ paragraphSpacing: v })} />
       </Section>
 

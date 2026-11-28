@@ -194,9 +194,6 @@ export const el = {
   a11y: {
     title: "Προσβασιμότητα",
     intro: "Προσάρμοσε το FineLife όπως σε βολεύει. Οι αλλαγές ισχύουν αμέσως σε όλες τις σελίδες και αποθηκεύονται σε αυτόν τον υπολογιστή.",
-    preview: "Προεπισκόπηση",
-    previewText: "Έτσι θα φαίνεται το κείμενο των σημειώσεών σου. Δοκίμασε τις ρυθμίσεις και δες την αλλαγή εδώ.",
-    previewButton: "Δείγμα κουμπιού",
     textSection: "Κείμενο",
     textSize: "Μέγεθος κειμένου",
     font: "Γραμματοσειρά",
@@ -323,6 +320,8 @@ export const el = {
     all: "Όλες οι ενότητες",
     playingNow: "παίζει τώρα",
     onPage: "στη σελίδα που βλέπεις",
+    showing: (n: number, title: string) => `Ενότητα ${n}: ${title}`,
+    showAll: "Δείξε όλες τις ενότητες",
   },
   notes: {
     noTopics: "Δεν υπάρχουν ενότητες ακόμα.",
@@ -468,13 +467,6 @@ export const el = {
     speed: "Ταχύτητα",
     readingStep: (n: number) => `Διαβάζω το βήμα ${n}`,
     readAloudGroup: "Ανάγνωση φωναχτά",
-  },
-  usage: {
-    title: "Χρήση AI",
-    calls: (n: number) => (n === 1 ? "1 κλήση" : `${n} κλήσεις`),
-    tokens: (n: string) => `${n} tokens`,
-    free: "Δωρεάν στο δωρεάν πλάνο του Gemini.",
-    paidEquivalent: (cost: string) => `Στο πληρωμένο πλάνο θα κόστιζε περίπου ${cost}.`,
   },
   placeholder: {
     comingInStep: (step: number) => `Αυτή η σελίδα έρχεται στο βήμα ${step}.`,

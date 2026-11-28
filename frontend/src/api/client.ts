@@ -15,7 +15,6 @@ import type {
   SlideOut,
   TranscriptOut,
   UiLang,
-  UsageOut,
 } from "./types";
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === "true";
@@ -75,7 +74,6 @@ export const api = {
   // `lang`: get the text in the UI language (the backend translates and caches it)
   transcript: (id: string, lang?: UiLang) => request<TranscriptOut>(`/api/lectures/${id}/transcript${lang ? `?lang=${lang}` : ""}`),
   notes: (id: string, lang?: UiLang) => request<NotesOut>(`/api/lectures/${id}/notes${lang ? `?lang=${lang}` : ""}`),
-  usage: (id: string) => request<UsageOut>(`/api/lectures/${id}/usage`),
   slides: (id: string, lang?: UiLang) => request<SlideOut[]>(`/api/lectures/${id}/slides${lang ? `?lang=${lang}` : ""}`),
   mediaUrl: (id: string) => `/api/lectures/${id}/media`,
   pageImageUrl: (id: string, page: number) => `/api/lectures/${id}/pages/${page}/image`,

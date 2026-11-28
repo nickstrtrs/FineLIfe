@@ -75,7 +75,7 @@ function PageViewer({ lecture }: { lecture: LectureOut }) {
         tabIndex={0}
         onKeyDown={onKeyDown}
         aria-label={`${t.player.pageOf(page + 1, pages)}. ${t.player.turnHint}`}
-        className="flex max-h-[32dvh] items-center justify-center bg-sunken desk:max-h-[70vh]"
+        className="flex max-h-[32dvh] items-center justify-center bg-sunken desk:max-h-[55dvh]"
       >
         {ready ? (
           <img
@@ -83,7 +83,7 @@ function PageViewer({ lecture }: { lecture: LectureOut }) {
             src={api.pageImageUrl(lecture.id, page)}
             alt={t.player.pageAlt(page + 1, pages)}
             onLoad={() => setLoaded(page)}
-            className={`max-h-[32dvh] w-auto max-w-full object-contain desk:max-h-[70vh] ${loaded === page ? "" : "opacity-60"}`}
+            className={`max-h-[32dvh] w-auto max-w-full object-contain desk:max-h-[55dvh] ${loaded === page ? "" : "opacity-60"}`}
           />
         ) : (
           <p className="p-8 text-secondary">{t.player.preparingPages}</p>

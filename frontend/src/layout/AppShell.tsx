@@ -21,7 +21,7 @@ export function AppShell() {
   return (
     <ShellContext.Provider value={shell}>
       <UploadProvider>
-        <div className="flex h-dvh overflow-hidden bg-page text-ink">
+        <div className="relative flex h-dvh overflow-hidden bg-page text-ink">
           <SkipLink />
           <LiveRegions />
 
@@ -32,7 +32,7 @@ export function AppShell() {
             <Sidebar onNavigate={closeMenu} />
           </Drawer>
 
-          <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto focus:outline-none">
+          <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto focus:outline-none">
             <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
               <Outlet />
             </div>

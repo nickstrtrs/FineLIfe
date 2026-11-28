@@ -194,9 +194,6 @@ export const en: Messages = {
   a11y: {
     title: "Accessibility",
     intro: "Adjust FineLife the way that works for you. Changes apply right away on every page and are saved on this computer.",
-    preview: "Preview",
-    previewText: "This is how the text of your notes will look. Try the settings and watch it change here.",
-    previewButton: "Sample button",
     textSection: "Text",
     textSize: "Text size",
     font: "Font",
@@ -323,6 +320,8 @@ export const en: Messages = {
     all: "All topics",
     playingNow: "playing now",
     onPage: "on the page shown",
+    showing: (n: number, title: string) => `Topic ${n}: ${title}`,
+    showAll: "Show all topics",
   },
   notes: {
     noTopics: "No topics yet.",
@@ -468,13 +467,6 @@ export const en: Messages = {
     speed: "Speed",
     readingStep: (n: number) => `Reading step ${n}`,
     readAloudGroup: "Read aloud",
-  },
-  usage: {
-    title: "AI usage",
-    calls: (n: number) => (n === 1 ? "1 call" : `${n} calls`),
-    tokens: (n: string) => `${n} tokens`,
-    free: "Free on Gemini’s free tier.",
-    paidEquivalent: (cost: string) => `On the paid tier it would cost about ${cost}.`,
   },
   placeholder: {
     comingInStep: (step: number) => `This page arrives in step ${step}.`,

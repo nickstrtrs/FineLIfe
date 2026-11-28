@@ -10,7 +10,7 @@ export interface A11ySettings {
   textScale: number; // 1-2: text size 100-200% (1.4.4)
   font: "default" | "dyslexia";
   lineHeight: number; // 1.5-2.5 (1.4.12)
-  letterSpacing: number; // 0-0.2 em (1.4.12 asks to allow 0.12)
+  letterSpacing: number; // 0-0.2 em, shown as 0-20% of the font size (1.4.12 asks to allow 0.12)
   wordSpacing: number; // 0-0.3 em (1.4.12 asks to allow 0.16)
   paragraphSpacing: number; // 1-2.5 em (1.4.12 asks to allow 2)
   theme: Theme;
@@ -47,11 +47,12 @@ export function defaultSettings(): A11ySettings {
 }
 
 export const LIMITS = {
-  textScale: [1, 2, 0.1],
-  lineHeight: [1.5, 2.5, 0.1],
-  letterSpacing: [0, 0.2, 0.02],
-  wordSpacing: [0, 0.3, 0.02],
-  paragraphSpacing: [1, 2.5, 0.25],
+  // [min, max, step]: steps are big enough that one press makes a visible difference
+  textScale: [1, 2, 0.25],
+  lineHeight: [1.5, 2.5, 0.25],
+  letterSpacing: [0, 0.2, 0.05],
+  wordSpacing: [0, 0.3, 0.05],
+  paragraphSpacing: [1, 2.5, 0.5],
   ttsRate: [0.5, 2, 0.25],
 } as const satisfies Record<string, readonly [number, number, number]>;
 

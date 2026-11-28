@@ -6,7 +6,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { useLectures } from "../api/LecturesProvider";
-import { FINAL_STATUSES, type JobOut, type LectureOut, type UsageOut } from "../api/types";
+import { FINAL_STATUSES, type JobOut, type LectureOut } from "../api/types";
 import { usePolling } from "../api/usePolling";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -35,12 +35,13 @@ import { unitOf } from "./position";
 import QuizPanel from "./QuizPanel";
 import SlidesPanel from "./SlidesPanel";
 import Timestamp from "./Timestamp";
-import TopicNav from "./TopicNav";
+import TopicNav, { TopicList } from "./TopicNav";
 import TranscriptPanel from "./TranscriptPanel";
 
-const TAB_IDS = ["notes", "transcript", "flashcards", "quiz", "glossary", "slides", "ask"] as const;
+const TAB_IDS = ["notes", "flashcards", "quiz", "ask", "transcript", "glossary", "slides"] as const;
 type TabId = (typeof TAB_IDS)[number];
 const BY_TOPIC: readonly TabId[] = ["notes", "flashcards", "quiz"];
+const TAB_ICON: Record<TabId, string> = { notes: "📝", flashcards: "🃏", quiz: "✅", ask: "💬", transcript: "📜", glossary: "📖", slides: "🖼️" };
 
 const stageLabel = (t: Messages, stage: string) => (t.stages as Record<string, string>)[stage] ?? stage;
 
@@ -115,6 +116,8 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
       { replace: true },
     );
   const shown = data.topics ? selectTopics(data.topics, selected) : [];
+  const selectTopic = (idx: number | null) =>
+    update({ topic: idx === null ? null : String(idx), ...(BY_TOPIC.includes(tab) ? {} : { tab: "notes" }) });
 
   // Ask stays mounted once opened (hidden on other tabs), so an answer still coming isn't lost.
   const [askOpened, setAskOpened] = useState(tab === "ask");
@@ -137,24 +140,25 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
         <SavePosition lectureId={lecture.id} />
 
         <div className="space-y-5">
-          <div>
+          {/* Header: back, title and ⋯ menu on one row; details underneath */}
+          <header className="space-y-2">
             <Link to="/lectures" className="inline-flex min-h-[var(--target-min)] items-center font-bold">
               {t.lp.back}
             </Link>
-            <div className="flex flex-wrap items-start gap-3">
+            <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <PageTitle>{lecture.title}</PageTitle>
               </div>
               <LectureActions lecture={lecture} onChanged={onChanged} />
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-secondary">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-secondary">
               <span>
                 {lectureSummary(t, lecture, formatDuration)} · {formatDate(lecture.created_at)}
               </span>
               {lecture.status !== "ready" && <StatusBadge status={lecture.status} />}
               <ResumeChip lecture={lecture} />
             </div>
-          </div>
+          </header>
 
           {lecture.status === "failed" && <FailedCard lecture={lecture} onRetried={onChanged} />}
           {lecture.status !== "ready" && lecture.status !== "failed" && <ProcessingCard lecture={lecture} />}
@@ -175,20 +179,39 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
             </p>
           )}
 
-          <div className="flex flex-col gap-5 desk:grid desk:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] desk:items-start">
-            {/* The player stays in view while you read, on phones too */}
-            <div className="sticky top-0 z-20 -mx-4 space-y-4 bg-page px-4 py-2 sm:-mx-8 sm:px-8 desk:top-4 desk:mx-0 desk:p-0">
-              <Player lecture={lecture} />
-              <div className="hidden desk:block">
-                <UsageBox lecture={lecture} refreshKey={data.translating} />
+          {/*
+            Wide screens: [player + topic list] stays in view on the left, the study area scrolls on the right.
+            Narrow screens: the player sticks to the top, then the tabs, then the topic chips and the content.
+          */}
+          <div className="flex flex-col gap-5 desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] desk:items-start desk:gap-6">
+            <div className="sticky top-0 z-20 -mx-4 bg-page px-4 py-2 sm:-mx-8 sm:px-8 desk:top-0 desk:mx-0 desk:flex desk:max-h-[calc(100dvh-4rem)] desk:flex-col desk:gap-4 desk:p-0">
+              <div className="shrink-0">
+                <Player lecture={lecture} />
               </div>
+              {hasTopics && (
+                <div className="hidden min-h-0 desk:flex desk:flex-col">
+                  <TopicList topics={data.topics!} selected={selected} onSelect={selectTopic} />
+                </div>
+              )}
             </div>
 
-            <div className="min-w-0">
+            <section aria-label={t.lp.tabsLabel} className="min-w-0 rounded-card border-2 border-line bg-surface p-4 shadow-[0_4px_0_var(--border)] sm:p-5">
               <TabBar tabs={tabs} tab={tab} unit={unit} onChange={(id) => update({ tab: id })} />
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-4">
                 {BY_TOPIC.includes(tab) && hasTopics && (
-                  <TopicNav topics={data.topics!} selected={selected} onSelect={(idx) => update({ topic: idx === null ? null : String(idx) })} />
+                  <>
+                    <div className="desk:hidden">
+                      <TopicNav topics={data.topics!} selected={selected} onSelect={selectTopic} />
+                    </div>
+                    {selected !== null && (
+                      <div className="mb-4 hidden flex-wrap items-center justify-between gap-2 rounded-tile bg-sky px-4 py-2 desk:flex">
+                        <span className="min-w-0 font-bold break-words">{t.topics.showing(selected + 1, data.topics!.find((x) => x.idx === selected)?.title ?? "")}</span>
+                        <button type="button" onClick={() => selectTopic(null)} className="min-h-[var(--target-min)] font-bold text-link underline">
+                          {t.topics.showAll}
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
                 {tab === "ask" ? null : tab === "transcript" ? (
                   <TranscriptPanel lecture={lecture} />
@@ -211,11 +234,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
                   </div>
                 )}
               </div>
-            </div>
-          </div>
-
-          <div className="desk:hidden">
-            <UsageBox lecture={lecture} refreshKey={data.translating} />
+            </section>
           </div>
         </div>
       </PlayerProvider>
@@ -223,15 +242,11 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
   );
 }
 
-/** Accessible tabs (WAI-ARIA): arrow keys / Home / End move between them; the selected one is kept visible. */
+/** Accessible tabs (WAI-ARIA): arrow keys / Home / End move between them. They wrap onto more rows when narrow. */
 function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: TabId; unit: "time" | "page"; onChange: (id: TabId) => void }) {
   const { t } = useI18n();
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const label = (id: TabId) => (id === "transcript" ? (unit === "page" ? t.tabs.text : t.tabs.transcript) : t.tabs[id]);
-
-  useEffect(() => {
-    refs.current[tab]?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     const focused = tabs.findIndex((id) => refs.current[id] === e.target);
@@ -245,7 +260,7 @@ function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: Ta
   };
 
   return (
-    <div role="tablist" aria-label={t.lp.tabsLabel} onKeyDown={onKeyDown} className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-1 pb-2">
+    <div role="tablist" aria-label={t.lp.tabsLabel} onKeyDown={onKeyDown} className="flex flex-wrap gap-2 border-b-2 border-line pb-4">
       {tabs.map((id) => (
         <button
           key={id}
@@ -258,10 +273,11 @@ function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: Ta
           aria-controls={`panel-${id}`}
           tabIndex={tab === id ? 0 : -1}
           onClick={() => onChange(id)}
-          className={`inline-flex min-h-[var(--target-min)] shrink-0 items-center rounded-tile border-2 px-4 font-bold ${
+          className={`inline-flex min-h-[var(--target-min)] shrink-0 items-center gap-2 rounded-tile border-2 px-3 font-bold ${
             tab === id ? "border-btn-ink bg-btn text-btn-ink shadow-[0_4px_0_var(--btn-shadow)]" : "border-line-strong bg-surface text-ink hover:bg-sunken"
           }`}
         >
+          <span aria-hidden="true">{TAB_ICON[id]}</span>
           {label(id)}
         </button>
       ))}
@@ -372,32 +388,6 @@ function NoNotesYet({ lecture }: { lecture: LectureOut }) {
     <p role="status" className="rounded-card border-2 border-dashed border-line-input p-6 text-center text-secondary">
       {lecture.status === "failed" && outline?.status !== "done" ? t.lp.notesMissing : t.lp.notesWriting}
     </p>
-  );
-}
-
-/** AI usage for this lecture (tokens and the paid-tier equivalent cost). */
-function UsageBox({ lecture, refreshKey }: { lecture: LectureOut; refreshKey: unknown }) {
-  const { t, formatNumber } = useI18n();
-  const [usage, setUsage] = useState<UsageOut | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    api.usage(lecture.id).then((u) => !cancelled && setUsage(u), () => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [lecture.id, lecture.status, refreshKey]); // translations and new answers add AI calls
-  if (!usage || usage.calls === 0) return null;
-  const tokens = usage.input_tokens + usage.output_tokens + usage.cache_read_tokens;
-  return (
-    <section aria-label={t.usage.title} className="rounded-card border-2 border-dashed border-line-input p-4 text-small text-secondary">
-      <p className="font-bold text-ink">{t.usage.title}</p>
-      <p>
-        {t.usage.calls(usage.calls)} · {t.usage.tokens(formatNumber(tokens))}
-      </p>
-      <p>
-        {t.usage.free} {t.usage.paidEquivalent(formatNumber(usage.cost_usd, { style: "currency", currency: "USD", maximumFractionDigits: 4 }))}
-      </p>
-    </section>
   );
 }
 

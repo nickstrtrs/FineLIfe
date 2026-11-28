@@ -19,7 +19,6 @@ export type KeyPoint = S["KeyPoint"];
 export type GlossaryTerm = S["GlossaryTerm"];
 export type Flashcard = S["Flashcard"];
 export type QuizQuestion = S["QuizQuestion"];
-export type UsageOut = S["UsageOut"];
 export type SlideOut = S["SlideOut"];
 export type AskIn = S["AskIn"];
 export type AskOut = S["AskOut"];
