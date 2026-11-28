@@ -2,6 +2,8 @@
 line numbers (`L42` -> 42). Counts and ranges are checked in code
 (pipeline/validate.py), not in the schema, so the schema stays simple."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -95,3 +97,36 @@ class SlideReading(BaseModel):
 
 class SlideBatch(BaseModel):
     slides: list[SlideReading]
+
+
+# ---------- translating lecture text into the UI language ----------
+
+class Translations(BaseModel):
+    items: list[str] = Field(description="The translated items, same number and order as given")
+
+
+# ---------- the student's profile: one word for an interest ----------
+
+class InterestWord(BaseModel):
+    interest: str = Field(description="One word (or a short proper name such as 'Formula 1') naming the interest")
+
+
+# ---------- accessibility settings suggested from the student's own description ----------
+
+class A11ySuggestion(BaseModel):
+    text_scale: float = Field(description="Text size, 1.0 to 2.0 (1.0 = normal)")
+    font: Literal["default", "dyslexia"]
+    line_height: float = Field(description="1.5 to 2.5")
+    letter_spacing: float = Field(description="em, 0 to 0.2")
+    word_spacing: float = Field(description="em, 0 to 0.3")
+    paragraph_spacing: float = Field(description="em, 1 to 2.5")
+    theme: Literal["system", "light", "dark", "contrast"]
+    strong_focus: bool
+    calm: bool = Field(description="No animations, sounds, timers or lives")
+    focus_mode: bool = Field(description="One item at a time, smaller pieces")
+    large_targets: bool
+    no_drag: bool
+    read_aloud: bool
+    tts_rate: float = Field(description="Reading speed, 0.5 to 2")
+    literal: bool = Field(description="Explanations without idioms or figures of speech")
+    summary: str = Field(description="1-2 friendly sentences to the student saying what was changed and why")

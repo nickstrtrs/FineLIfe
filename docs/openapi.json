@@ -1,0 +1,2196 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FineLife",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/lectures": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "List Lectures",
+        "operationId": "list_lectures_api_lectures_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LectureOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Lectures Api Lectures Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Upload Lecture",
+        "operationId": "upload_lecture_api_lectures_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_lecture_api_lectures_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LectureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Get Lecture",
+        "operationId": "get_lecture_api_lectures__lecture_id__get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LectureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Delete Lecture",
+        "operationId": "delete_lecture_api_lectures__lecture_id__delete",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/retry": {
+      "post": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Retry Lecture",
+        "operationId": "retry_lecture_api_lectures__lecture_id__retry_post",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LectureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/media": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Lecture Media",
+        "operationId": "lecture_media_api_lectures__lecture_id__media_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/transcript": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Lecture Transcript",
+        "description": "`lang`: show the lines in this language (translated with the AI model, cached).",
+        "operationId": "lecture_transcript_api_lectures__lecture_id__transcript_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "el",
+                    "en"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/notes": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Lecture Notes",
+        "description": "`lang`: show the notes in this language (translated with the AI model, cached).",
+        "operationId": "lecture_notes_api_lectures__lecture_id__notes_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "el",
+                    "en"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/usage": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Lecture Usage",
+        "description": "AI tokens and cost spent on this lecture (all calls, including retries).\n`cost_usd` is the paid-tier list price; on Gemini's free tier you pay nothing.",
+        "operationId": "lecture_usage_api_lectures__lecture_id__usage_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/pages/{page}/image": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Page Image",
+        "description": "A PDF lecture's page (0-based), rendered when the PDF was read.",
+        "operationId": "page_image_api_lectures__lecture_id__pages__page__image_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/slides": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Lecture Slides",
+        "description": "`lang`: slide titles and text in this language (translated, cached; originals if that fails).",
+        "operationId": "lecture_slides_api_lectures__lecture_id__slides_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "el",
+                    "en"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlideOut"
+                  },
+                  "title": "Response Lecture Slides Api Lectures  Lecture Id  Slides Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/slides/{idx}/image": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Slide Image",
+        "operationId": "slide_image_api_lectures__lecture_id__slides__idx__image_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          },
+          {
+            "name": "idx",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Idx"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/chat": {
+      "get": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Lecture Chat",
+        "description": "`lang`: earlier questions and answers in this language (translated, cached).",
+        "operationId": "lecture_chat_api_lectures__lecture_id__chat_get",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "el",
+                    "en"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChatMessageOut"
+                  },
+                  "title": "Response Lecture Chat Api Lectures  Lecture Id  Chat Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Clear Chat",
+        "operationId": "clear_chat_api_lectures__lecture_id__chat_delete",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lectures/{lecture_id}/ask": {
+      "post": {
+        "tags": [
+          "lectures"
+        ],
+        "summary": "Ask Question",
+        "description": "Answer a question from the transcript. Takes a few seconds (one AI call);\nthe whole answer is returned at once. Both turns are saved to the chat.",
+        "operationId": "ask_question_api_lectures__lecture_id__ask_post",
+        "parameters": [
+          {
+            "name": "lecture_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Lecture Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Settings Route",
+        "operationId": "get_settings_route_api_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Put Settings",
+        "operationId": "put_settings_api_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/topics/{topic_id}/adapt": {
+      "post": {
+        "tags": [
+          "topics"
+        ],
+        "summary": "Adapt Topic",
+        "description": "Return the cached explanation for these options, or write one (one or two AI calls).",
+        "operationId": "adapt_topic_api_topics__topic_id__adapt_post",
+        "parameters": [
+          {
+            "name": "topic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Topic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdaptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdaptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assist/interest": {
+      "post": {
+        "tags": [
+          "assist"
+        ],
+        "summary": "Interest Word",
+        "operationId": "interest_word_api_assist_interest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assist/accessibility": {
+      "post": {
+        "tags": [
+          "assist"
+        ],
+        "summary": "Accessibility Settings",
+        "operationId": "accessibility_settings_api_assist_accessibility_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/A11yIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/A11ySuggestion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/info": {
+      "get": {
+        "summary": "Info",
+        "description": "Which AI provider writes the notes (the upload page's privacy note depends on it).",
+        "operationId": "info_api_info_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Info Api Info Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "A11yIn": {
+        "properties": {
+          "said": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Said"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "el",
+              "en"
+            ],
+            "title": "Lang",
+            "default": "el"
+          },
+          "current": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Current",
+            "description": "The student's current settings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "said"
+        ],
+        "title": "A11yIn"
+      },
+      "A11ySuggestion": {
+        "properties": {
+          "text_scale": {
+            "type": "number",
+            "title": "Text Scale",
+            "description": "Text size, 1.0 to 2.0 (1.0 = normal)"
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "default",
+              "dyslexia"
+            ],
+            "title": "Font"
+          },
+          "line_height": {
+            "type": "number",
+            "title": "Line Height",
+            "description": "1.5 to 2.5"
+          },
+          "letter_spacing": {
+            "type": "number",
+            "title": "Letter Spacing",
+            "description": "em, 0 to 0.2"
+          },
+          "word_spacing": {
+            "type": "number",
+            "title": "Word Spacing",
+            "description": "em, 0 to 0.3"
+          },
+          "paragraph_spacing": {
+            "type": "number",
+            "title": "Paragraph Spacing",
+            "description": "em, 1 to 2.5"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark",
+              "contrast"
+            ],
+            "title": "Theme"
+          },
+          "strong_focus": {
+            "type": "boolean",
+            "title": "Strong Focus"
+          },
+          "calm": {
+            "type": "boolean",
+            "title": "Calm",
+            "description": "No animations, sounds, timers or lives"
+          },
+          "focus_mode": {
+            "type": "boolean",
+            "title": "Focus Mode",
+            "description": "One item at a time, smaller pieces"
+          },
+          "large_targets": {
+            "type": "boolean",
+            "title": "Large Targets"
+          },
+          "no_drag": {
+            "type": "boolean",
+            "title": "No Drag"
+          },
+          "read_aloud": {
+            "type": "boolean",
+            "title": "Read Aloud"
+          },
+          "tts_rate": {
+            "type": "number",
+            "title": "Tts Rate",
+            "description": "Reading speed, 0.5 to 2"
+          },
+          "literal": {
+            "type": "boolean",
+            "title": "Literal",
+            "description": "Explanations without idioms or figures of speech"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "1-2 friendly sentences to the student saying what was changed and why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text_scale",
+          "font",
+          "line_height",
+          "letter_spacing",
+          "word_spacing",
+          "paragraph_spacing",
+          "theme",
+          "strong_focus",
+          "calm",
+          "focus_mode",
+          "large_targets",
+          "no_drag",
+          "read_aloud",
+          "tts_rate",
+          "literal",
+          "summary"
+        ],
+        "title": "A11ySuggestion"
+      },
+      "AdaptIn": {
+        "properties": {
+          "interest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest"
+          },
+          "literal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Literal"
+          },
+          "step_by_step": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step By Step"
+          },
+          "regenerate": {
+            "type": "boolean",
+            "title": "Regenerate",
+            "default": false
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "el",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          }
+        },
+        "type": "object",
+        "title": "AdaptIn",
+        "description": "Options left out are taken from the saved settings."
+      },
+      "AdaptOut": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AdaptStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "analogy_map": {
+            "items": {
+              "$ref": "#/components/schemas/AnalogyPair"
+            },
+            "type": "array",
+            "title": "Analogy Map"
+          },
+          "analogy_limit": {
+            "type": "string",
+            "title": "Analogy Limit",
+            "description": "One sentence: where the analogy stops matching the real concept"
+          },
+          "themed_quiz": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestion"
+            },
+            "type": "array",
+            "title": "Themed Quiz"
+          },
+          "topic_id": {
+            "type": "integer",
+            "title": "Topic Id"
+          },
+          "interest": {
+            "type": "string",
+            "title": "Interest"
+          },
+          "literal": {
+            "type": "boolean",
+            "title": "Literal"
+          },
+          "step_by_step": {
+            "type": "boolean",
+            "title": "Step By Step"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "steps",
+          "analogy_map",
+          "analogy_limit",
+          "themed_quiz",
+          "topic_id",
+          "interest",
+          "literal",
+          "step_by_step",
+          "cached",
+          "created_at"
+        ],
+        "title": "AdaptOut"
+      },
+      "AdaptStep": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "One idea in 1-3 sentences; names the lecture's real term"
+          },
+          "lines": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "1-3 transcript line numbers where the lecturer says what this step explains"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "lines"
+        ],
+        "title": "AdaptStep"
+      },
+      "AnalogyPair": {
+        "properties": {
+          "analogy": {
+            "type": "string",
+            "title": "Analogy",
+            "description": "The thing from the student's interest, e.g. 'a train carriage'"
+          },
+          "concept": {
+            "type": "string",
+            "title": "Concept",
+            "description": "The lecture's concept it stands for, e.g. 'a data packet'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analogy",
+          "concept"
+        ],
+        "title": "AnalogyPair"
+      },
+      "AnswerPart": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "One or two sentences of the answer"
+          },
+          "lines": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "1-3 transcript line numbers this part comes from; empty only for a sentence saying what the lecture does not cover"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "lines"
+        ],
+        "title": "AnswerPart"
+      },
+      "AskIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1100,
+            "title": "Question"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "el",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "AskIn"
+      },
+      "AskOut": {
+        "properties": {
+          "question": {
+            "$ref": "#/components/schemas/ChatMessageOut"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/ChatMessageOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "AskOut"
+      },
+      "Body_upload_lecture_api_lectures_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_lecture_api_lectures_post"
+      },
+      "ChatMessageOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "role": {
+            "$ref": "#/components/schemas/ChatRole"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "covered": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerPart"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "text",
+          "covered",
+          "parts",
+          "created_at"
+        ],
+        "title": "ChatMessageOut"
+      },
+      "ChatRole": {
+        "type": "string",
+        "enum": [
+          "user",
+          "assistant"
+        ],
+        "title": "ChatRole"
+      },
+      "Flashcard": {
+        "properties": {
+          "front": {
+            "type": "string",
+            "title": "Front"
+          },
+          "back": {
+            "type": "string",
+            "title": "Back"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "front",
+          "back",
+          "line"
+        ],
+        "title": "Flashcard"
+      },
+      "GlossaryTerm": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "Line where the term is explained or first used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "definition",
+          "line"
+        ],
+        "title": "GlossaryTerm"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "InterestIn": {
+        "properties": {
+          "said": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Said"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "el",
+              "en"
+            ],
+            "title": "Lang",
+            "default": "el"
+          }
+        },
+        "type": "object",
+        "required": [
+          "said"
+        ],
+        "title": "InterestIn"
+      },
+      "InterestOut": {
+        "properties": {
+          "interest": {
+            "type": "string",
+            "title": "Interest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interest"
+        ],
+        "title": "InterestOut"
+      },
+      "JobOut": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "label",
+          "status",
+          "progress",
+          "error",
+          "started_at"
+        ],
+        "title": "JobOut"
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "JobStatus"
+      },
+      "KeyPoint": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "lines": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "1-3 line numbers where this point is said"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "lines"
+        ],
+        "title": "KeyPoint"
+      },
+      "LectureOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "original_filename": {
+            "type": "string",
+            "title": "Original Filename"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LectureStatus"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "media_url": {
+            "type": "string",
+            "title": "Media Url"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "original_filename",
+          "kind",
+          "duration_s",
+          "size_bytes",
+          "pages",
+          "status",
+          "stage",
+          "error",
+          "language",
+          "created_at",
+          "media_url",
+          "jobs"
+        ],
+        "title": "LectureOut"
+      },
+      "LectureStatus": {
+        "type": "string",
+        "enum": [
+          "uploaded",
+          "processing",
+          "ready",
+          "failed"
+        ],
+        "title": "LectureStatus"
+      },
+      "MediaKind": {
+        "type": "string",
+        "enum": [
+          "video",
+          "audio",
+          "document"
+        ],
+        "title": "MediaKind"
+      },
+      "NotesOut": {
+        "properties": {
+          "lecture_id": {
+            "type": "string",
+            "title": "Lecture Id"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicOut"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "translation_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translation Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "topics"
+        ],
+        "title": "NotesOut"
+      },
+      "QuizQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "Exactly 4 options"
+          },
+          "correct_index": {
+            "type": "integer",
+            "title": "Correct Index",
+            "description": "0-3: position of the correct option"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "Line where the answer is said"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "options",
+          "correct_index",
+          "explanation",
+          "line"
+        ],
+        "title": "QuizQuestion"
+      },
+      "SegmentOut": {
+        "properties": {
+          "idx": {
+            "type": "integer",
+            "title": "Idx"
+          },
+          "start_s": {
+            "type": "number",
+            "title": "Start S"
+          },
+          "end_s": {
+            "type": "number",
+            "title": "End S"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idx",
+          "start_s",
+          "end_s",
+          "text"
+        ],
+        "title": "SegmentOut"
+      },
+      "SettingsIn": {
+        "properties": {
+          "interest": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Interest",
+            "default": ""
+          },
+          "literal": {
+            "type": "boolean",
+            "title": "Literal",
+            "default": true
+          },
+          "step_by_step": {
+            "type": "boolean",
+            "title": "Step By Step",
+            "default": true
+          },
+          "dyslexia": {
+            "type": "boolean",
+            "title": "Dyslexia",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "title": "Font Size",
+            "default": 100
+          },
+          "tts_rate": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Tts Rate",
+            "default": 1.0
+          }
+        },
+        "type": "object",
+        "title": "SettingsIn"
+      },
+      "SettingsOut": {
+        "properties": {
+          "interest": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Interest",
+            "default": ""
+          },
+          "literal": {
+            "type": "boolean",
+            "title": "Literal",
+            "default": true
+          },
+          "step_by_step": {
+            "type": "boolean",
+            "title": "Step By Step",
+            "default": true
+          },
+          "dyslexia": {
+            "type": "boolean",
+            "title": "Dyslexia",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "title": "Font Size",
+            "default": 100
+          },
+          "tts_rate": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Tts Rate",
+            "default": 1.0
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated_at"
+        ],
+        "title": "SettingsOut"
+      },
+      "SlideOut": {
+        "properties": {
+          "idx": {
+            "type": "integer",
+            "title": "Idx"
+          },
+          "start_s": {
+            "type": "number",
+            "title": "Start S"
+          },
+          "end_s": {
+            "type": "number",
+            "title": "End S"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idx",
+          "start_s",
+          "end_s",
+          "line",
+          "title",
+          "text",
+          "image_url"
+        ],
+        "title": "SlideOut"
+      },
+      "TopicNotes": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "key_points": {
+            "items": {
+              "$ref": "#/components/schemas/KeyPoint"
+            },
+            "type": "array",
+            "title": "Key Points"
+          },
+          "glossary": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryTerm"
+            },
+            "type": "array",
+            "title": "Glossary"
+          },
+          "flashcards": {
+            "items": {
+              "$ref": "#/components/schemas/Flashcard"
+            },
+            "type": "array",
+            "title": "Flashcards"
+          },
+          "quiz": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestion"
+            },
+            "type": "array",
+            "title": "Quiz"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "key_points",
+          "glossary",
+          "flashcards",
+          "quiz"
+        ],
+        "title": "TopicNotes"
+      },
+      "TopicOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "idx": {
+            "type": "integer",
+            "title": "Idx"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "one_line": {
+            "type": "string",
+            "title": "One Line"
+          },
+          "start_seg": {
+            "type": "integer",
+            "title": "Start Seg"
+          },
+          "end_seg": {
+            "type": "integer",
+            "title": "End Seg"
+          },
+          "start_s": {
+            "type": "number",
+            "title": "Start S"
+          },
+          "end_s": {
+            "type": "number",
+            "title": "End S"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "idx",
+          "title",
+          "one_line",
+          "start_seg",
+          "end_seg",
+          "start_s",
+          "end_s",
+          "notes"
+        ],
+        "title": "TopicOut"
+      },
+      "TranscriptOut": {
+        "properties": {
+          "lecture_id": {
+            "type": "string",
+            "title": "Lecture Id"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentOut"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "translation_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translation Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "language",
+          "segments"
+        ],
+        "title": "TranscriptOut"
+      },
+      "UsageOut": {
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "title": "Cache Read Tokens"
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "title": "Cache Write Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_usd"
+        ],
+        "title": "UsageOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

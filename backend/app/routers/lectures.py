@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
 from app import ask as ask_lecture
-from app import storage
+from app import document, storage
+from app.translate import Lang, source_language, translate_texts
 from app.config import Settings, get_settings
 from app.db import get_engine, get_session
 from app.jobs import Worker
@@ -26,6 +27,7 @@ MEDIA_TYPES = {
     "webm": "video/webm", "mkv": "video/x-matroska",
     "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav",
     "ogg": "audio/ogg", "oga": "audio/ogg", "flac": "audio/flac", "aiff": "audio/aiff", "aif": "audio/aiff",
+    "pdf": "application/pdf",
 }
 
 STAGE_ORDER = {s.name: i for i, s in enumerate(PIPELINE)}
@@ -57,8 +59,9 @@ class LectureOut(BaseModel):
     title: str
     original_filename: str
     kind: MediaKind
-    duration_s: float
+    duration_s: float  # 0 for a PDF
     size_bytes: int
+    pages: int | None  # PDFs only
     status: LectureStatus
     stage: str | None
     error: str | None
@@ -94,6 +97,7 @@ class TranscriptOut(BaseModel):
     lecture_id: str
     language: str | None
     segments: list[SegmentOut]
+    translation_error: str | None = None  # set if `lang` was asked for and some lines stayed untranslated
 
 
 class TopicOut(BaseModel):
@@ -111,6 +115,7 @@ class TopicOut(BaseModel):
 class NotesOut(BaseModel):
     lecture_id: str
     topics: list[TopicOut]
+    translation_error: str | None = None  # set if `lang` was asked for and some texts stayed untranslated
 
 
 class UsageOut(BaseModel):
@@ -134,6 +139,7 @@ class SlideOut(BaseModel):
 
 class AskIn(BaseModel):
     question: str = Field(max_length=ask_lecture.MAX_QUESTION_CHARS + 100)  # trimmed and checked again in ask.py
+    lang: Lang | None = None  # the language to answer in (the UI language); default: the question's
 
 
 class ChatMessageOut(BaseModel):
@@ -204,19 +210,24 @@ def upload_lecture(
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, str(e)) from e
 
     try:
-        info = probe(path)
+        if ext == "pdf":
+            kind, duration, pages = MediaKind.document, 0.0, document.page_count(path)
+        else:
+            info = probe(path)
+            kind, duration, pages = MediaKind(info.kind), info.duration_s, None
         lec = Lecture(
             id=lecture_id,
             title=_title(title, filename),
             original_filename=filename[:255],
             media_path=f"{lecture_id}/{path.name}",
-            kind=MediaKind(info.kind),
-            duration_s=info.duration_s,
+            kind=kind,
+            duration_s=duration,
             size_bytes=size,
+            pages=pages,
         )
         session.add(lec)
         session.commit()
-    except MediaError as e:
+    except (MediaError, document.DocumentError) as e:
         storage.delete_lecture_files(settings.lectures_dir, lecture_id)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     except BaseException:
@@ -286,41 +297,98 @@ def lecture_media(
 
 
 @router.get("/{lecture_id}/transcript")
-def lecture_transcript(lecture_id: str, session: Session = Depends(get_session)) -> TranscriptOut:
+def lecture_transcript(
+    lecture_id: str,
+    lang: Lang | None = None,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> TranscriptOut:
+    """`lang`: show the lines in this language (translated with the AI model, cached)."""
     lec = _get_or_404(session, lecture_id)
     rows = session.exec(select(Segment).where(Segment.lecture_id == lecture_id).order_by(col(Segment.idx))).all()
+    texts, error = [r.text for r in rows], None
+    if lang and rows:
+        result = translate_texts(settings, get_engine(), lecture_id, texts, lang, source_language(lec.language, texts[:80]))
+        texts, error = result.texts, result.error
     return TranscriptOut(
         lecture_id=lecture_id,
         language=lec.language,
-        segments=[SegmentOut(idx=r.idx, start_s=r.start_s, end_s=r.end_s, text=r.text) for r in rows],
+        segments=[SegmentOut(idx=r.idx, start_s=r.start_s, end_s=r.end_s, text=text) for r, text in zip(rows, texts, strict=True)],
+        translation_error=error,
     )
+
+
+def _notes_strings(n: TopicNotes) -> list[str]:
+    out = [n.summary]
+    out += [k.text for k in n.key_points]
+    for g in n.glossary:
+        out += [g.term, g.definition]
+    for f in n.flashcards:
+        out += [f.front, f.back]
+    for q in n.quiz:
+        out += [q.question, *q.options, q.explanation]
+    return out
+
+
+def _with_strings(n: TopicNotes, texts: list[str]) -> TopicNotes:
+    """`n` with its strings replaced, in the order of _notes_strings (structure and line numbers unchanged)."""
+    it = iter(texts)
+    c = n.model_copy(deep=True)
+    c.summary = next(it)
+    for k in c.key_points:
+        k.text = next(it)
+    for g in c.glossary:
+        g.term, g.definition = next(it), next(it)
+    for f in c.flashcards:
+        f.front, f.back = next(it), next(it)
+    for q in c.quiz:
+        q.question = next(it)
+        q.options = [next(it) for _ in q.options]
+        q.explanation = next(it)
+    return c
 
 
 @router.get("/{lecture_id}/notes")
-def lecture_notes(lecture_id: str, session: Session = Depends(get_session)) -> NotesOut:
-    _get_or_404(session, lecture_id)
+def lecture_notes(
+    lecture_id: str,
+    lang: Lang | None = None,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> NotesOut:
+    """`lang`: show the notes in this language (translated with the AI model, cached)."""
+    lec = _get_or_404(session, lecture_id)
     topics = session.exec(select(Topic).where(Topic.lecture_id == lecture_id).order_by(col(Topic.idx))).all()
-    times = {
-        s.idx: (s.start_s, s.end_s)
-        for s in session.exec(select(Segment).where(Segment.lecture_id == lecture_id))
-    }
-    return NotesOut(
-        lecture_id=lecture_id,
-        topics=[
-            TopicOut(
-                id=t.id,
-                idx=t.idx,
-                title=t.title,
-                one_line=t.one_line,
-                start_seg=t.start_seg,
-                end_seg=t.end_seg,
-                start_s=times.get(t.start_seg, (0.0, 0.0))[0],
-                end_s=times.get(t.end_seg, (0.0, 0.0))[1],
-                notes=TopicNotes.model_validate_json(t.notes_json) if t.notes_json else None,
-            )
-            for t in topics
-        ],
-    )
+    segs = list(session.exec(select(Segment).where(Segment.lecture_id == lecture_id)))
+    times = {s.idx: (s.start_s, s.end_s) for s in segs}
+    out = [
+        TopicOut(
+            id=t.id,
+            idx=t.idx,
+            title=t.title,
+            one_line=t.one_line,
+            start_seg=t.start_seg,
+            end_seg=t.end_seg,
+            start_s=times.get(t.start_seg, (0.0, 0.0))[0],
+            end_s=times.get(t.end_seg, (0.0, 0.0))[1],
+            notes=TopicNotes.model_validate_json(t.notes_json) if t.notes_json else None,
+        )
+        for t in topics
+    ]
+    error = None
+    if lang and out:
+        strings: list[str] = []
+        for t in out:
+            strings += [t.title, t.one_line, *(_notes_strings(t.notes) if t.notes else [])]
+        source = source_language(lec.language, [s.text for s in segs[:80]])
+        result = translate_texts(settings, get_engine(), lecture_id, strings, lang, source)
+        it = iter(result.texts)
+        for t in out:
+            t.title, t.one_line = next(it), next(it)
+            if t.notes:
+                n = len(_notes_strings(t.notes))
+                t.notes = _with_strings(t.notes, [next(it) for _ in range(n)])
+        error = result.error
+    return NotesOut(lecture_id=lecture_id, topics=out, translation_error=error)
 
 
 @router.get("/{lecture_id}/usage")
@@ -339,16 +407,43 @@ def lecture_usage(lecture_id: str, session: Session = Depends(get_session)) -> U
     )
 
 
+@router.get("/{lecture_id}/pages/{page}/image")
+def page_image(
+    lecture_id: str,
+    page: int,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> FileResponse:
+    """A PDF lecture's page (0-based), rendered when the PDF was read."""
+    lec = _get_or_404(session, lecture_id)
+    if lec.kind != MediaKind.document or page < 0:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Page not found")
+    folder = (settings.lectures_dir / lecture_id / "pages").resolve()
+    path = (folder / document.page_image_name(page)).resolve()
+    if not path.is_relative_to(folder) or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Page not found")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
 # ---------- slides ----------
 
 @router.get("/{lecture_id}/slides")
-def lecture_slides(lecture_id: str, session: Session = Depends(get_session)) -> list[SlideOut]:
-    _get_or_404(session, lecture_id)
+def lecture_slides(
+    lecture_id: str,
+    lang: Lang | None = None,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> list[SlideOut]:
+    """`lang`: slide titles and text in this language (translated, cached; originals if that fails)."""
+    lec = _get_or_404(session, lecture_id)
     rows = session.exec(select(Slide).where(Slide.lecture_id == lecture_id).order_by(col(Slide.idx))).all()
+    texts = [x for r in rows for x in (r.title, r.text)]
+    if lang and rows:
+        texts = translate_texts(settings, get_engine(), lecture_id, texts, lang, source_language(lec.language, texts)).texts
     return [
-        SlideOut(idx=r.idx, start_s=r.start_s, end_s=r.end_s, line=r.line, title=r.title, text=r.text,
+        SlideOut(idx=r.idx, start_s=r.start_s, end_s=r.end_s, line=r.line, title=texts[2 * i], text=texts[2 * i + 1],
                  image_url=f"/api/lectures/{lecture_id}/slides/{r.idx}/image")
-        for r in rows
+        for i, r in enumerate(rows)
     ]
 
 
@@ -372,9 +467,24 @@ def slide_image(
 # ---------- Ask the lecture ----------
 
 @router.get("/{lecture_id}/chat")
-def lecture_chat(lecture_id: str, session: Session = Depends(get_session)) -> list[ChatMessageOut]:
+def lecture_chat(
+    lecture_id: str,
+    lang: Lang | None = None,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> list[ChatMessageOut]:
+    """`lang`: earlier questions and answers in this language (translated, cached)."""
     _get_or_404(session, lecture_id)
-    return [ChatMessageOut.of(m) for m in ask_lecture.chat_history(session, lecture_id)]
+    out = [ChatMessageOut.of(m) for m in ask_lecture.chat_history(session, lecture_id)]
+    if lang and out:
+        texts = [x for m in out for x in (m.text, *(p.text for p in m.parts))]
+        result = translate_texts(settings, get_engine(), lecture_id, texts, lang, "other")
+        it = iter(result.texts)
+        for m in out:
+            m.text = next(it)
+            for p in m.parts:
+                p.text = next(it)
+    return out
 
 
 @router.post("/{lecture_id}/ask")
@@ -382,7 +492,7 @@ def ask_question(body: AskIn, lecture_id: str, settings: Settings = Depends(get_
     """Answer a question from the transcript. Takes a few seconds (one AI call);
     the whole answer is returned at once. Both turns are saved to the chat."""
     try:
-        exchange = ask_lecture.ask(settings, get_engine(), lecture_id, body.question)
+        exchange = ask_lecture.ask(settings, get_engine(), lecture_id, body.question, lang=body.lang)
     except ask_lecture.AskError as e:
         raise HTTPException(e.status, str(e)) from e
     return AskOut(question=ChatMessageOut.of(exchange.question), answer=ChatMessageOut.of(exchange.answer))

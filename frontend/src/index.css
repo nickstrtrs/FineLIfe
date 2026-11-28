@@ -1,5 +1,170 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
 
-body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+/*
+ * `desk:` = the three-column desktop layout. Only when the window is wide (>= 64rem, so 200%
+ * zoom on a 1280px screen falls back) AND text isn't scaled up a lot (data-layout="compact",
+ * set from the text-size setting). Otherwise the side columns become drawers.
+ */
+@custom-variant desk {
+  @media (width >= 64rem) {
+    &:where(:root:not([data-layout="compact"]) *) {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Tokens as Tailwind utilities (bg-page, text-secondary, rounded-card, ...). `inline` makes the
+ * utilities read the CSS variables at runtime, so themes and settings switch without a rebuild.
+ */
+@theme inline {
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-sky: var(--bg-sky);
+  --color-pink-soft: var(--bg-pink-soft);
+  --color-sunken: var(--bg-sunken);
+  --color-ink: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-link: var(--text-link);
+  --color-btn: var(--btn-bg);
+  --color-btn-ink: var(--btn-ink);
+  --color-green: var(--green-500);
+  --color-green-dark: var(--green-700);
+  --color-green-ink: var(--green-ink);
+  --color-green-text: var(--green-text);
+  --color-blue: var(--blue-400);
+  --color-blue-dark: var(--blue-600);
+  --color-blue-ink: var(--blue-ink);
+  --color-pink: var(--pink-400);
+  --color-yellow: var(--yellow-400);
+  --color-yellow-ink: var(--yellow-ink);
+  --color-success-bg: var(--success-bg);
+  --color-success: var(--success-text);
+  --color-error-bg: var(--error-bg);
+  --color-error: var(--error-text);
+  --color-focus: var(--focus-ring);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-line-input: var(--border-input);
+  --color-disabled-bg: var(--disabled-bg);
+  --color-disabled: var(--disabled-text);
+
+  --radius-tile: var(--radius-md);
+  --radius-card: var(--radius-lg);
+
+  --font-sans: var(--font-ui);
+
+  /* Type scale (§3), in rem so zoom and the text-size setting work */
+  --text-display: 2.5rem;
+  --text-display--line-height: 1.15;
+  --text-h1: 2rem;
+  --text-h1--line-height: 1.2;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.25;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.3;
+  --text-body: 1.125rem;
+  --text-body--line-height: var(--leading-body);
+  --text-small: 1rem; /* the smallest text anywhere */
+  --text-small--line-height: 1.5;
+}
+
+@layer base {
+  html {
+    font-size: calc(100% * var(--font-scale));
+    background: var(--bg-page);
+  }
+  body {
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    letter-spacing: var(--tracking-body);
+    word-spacing: var(--word-spacing);
+    color: var(--text-primary);
+    background: var(--bg-page);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 800;
+  }
+  p,
+  li,
+  dd {
+    text-align: start; /* never justified (§3) */
+  }
+
+  /* Links are always underlined (§2) */
+  a {
+    color: var(--text-link);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  /* One visible focus ring everywhere (§2): 3px, offset 2px */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  /* Paragraph spacing setting (WCAG 1.4.12) */
+  p + p {
+    margin-top: var(--paragraph-spacing);
+  }
+  /* Headings receive focus after a route change; no ring for that programmatic focus */
+  h1[tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  /* Greek uppercase without accents relies on lang + text-transform (§3, §6) */
+  .caps {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+
+/* Calm mode and reduced motion: no movement at all (§8) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-calm="true"] *,
+:root[data-calm="true"] *::before,
+:root[data-calm="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Visually hidden but read by screen readers */
+.sr-only-focusable:not(:focus):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The mascot bobs gently (stops in calm mode / reduced motion, see above) */
+@keyframes mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.mascot-bob {
+  animation: mascot-bob 2.4s ease-in-out infinite;
 }

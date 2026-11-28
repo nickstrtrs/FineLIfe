@@ -69,6 +69,10 @@ class Stage:
     name: str
     label: str
     run: Callable[[StageContext], None]
+    kinds: frozenset[str] | None = None  # lecture kinds this stage runs for; None = all
+
+    def applies_to(self, kind: str) -> bool:
+        return self.kinds is None or kind in self.kinds
 
 
 class Worker:
@@ -126,9 +130,10 @@ class Worker:
                 raise KeyError(lecture_id)
             for old in s.exec(select(Job).where(Job.lecture_id == lecture_id)):
                 s.delete(old)
-            for stage in self.stages:
+            stages = [st for st in self.stages if st.applies_to(lec.kind)]
+            for stage in stages:
                 s.add(Job(lecture_id=lecture_id, stage=stage.name))
-            lec.status, lec.stage, lec.error = LectureStatus.processing, self.stages[0].name, None
+            lec.status, lec.stage, lec.error = LectureStatus.processing, stages[0].name, None
             s.add(lec)
             s.commit()
         self._queue.put(lecture_id)
@@ -162,7 +167,14 @@ class Worker:
     def run_pipeline(self, lecture_id: str) -> None:
         """Run every unfinished stage in order. Synchronous; the worker thread calls this."""
         try:
+            with Session(self.engine) as s:
+                lec = s.get(Lecture, lecture_id)
+                if lec is None:
+                    return
+                kind = lec.kind
             for stage in self.stages:
+                if not stage.applies_to(kind):  # e.g. no transcription for a PDF
+                    continue
                 job_id = self._begin(lecture_id, stage)
                 if job_id is None:  # lecture deleted
                     return

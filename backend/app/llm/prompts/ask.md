@@ -14,4 +14,4 @@ How to answer:
 - If the question is only partly answered, set `covered` to true, answer the covered part with citations, and add a part saying what the lecture leaves out (empty `lines`).
 - If the question is unclear or is not a question about the lecture (for example a greeting), set `covered` to false and say briefly what you can help with: questions about what this lecture says.
 - Follow-up questions ("why?", "give an example") refer to the earlier conversation above.
-- Answer in the language the student asks in.
+- {answer_language}

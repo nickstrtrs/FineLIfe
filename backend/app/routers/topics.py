@@ -11,6 +11,7 @@ from app.config import Settings, get_settings
 from app.db import get_engine, get_session
 from app.llm.schemas import AdaptedTopic
 from app.routers.settings import load_settings
+from app.translate import Lang
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 
@@ -22,6 +23,7 @@ class AdaptIn(BaseModel):
     literal: bool | None = None
     step_by_step: bool | None = None
     regenerate: bool = False  # skip the cache and write a new explanation
+    lang: Lang | None = None  # the language to write in (the UI language)
 
 
 class AdaptOut(AdaptedTopic):
@@ -46,6 +48,7 @@ def adapt_topic(
         interest=body.interest if body.interest is not None else saved.interest,
         literal=body.literal if body.literal is not None else saved.literal,
         step_by_step=body.step_by_step if body.step_by_step is not None else saved.step_by_step,
+        lang=body.lang,
     )
     session.close()  # don't hold a database connection during the AI call
     try:

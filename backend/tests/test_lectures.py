@@ -41,8 +41,8 @@ def test_upload_audio_with_title(client, tmp_path):
 
 
 def test_rejects_wrong_extension(client, tmp_path):
-    f = tmp_path / "slides.pdf"
-    f.write_bytes(b"%PDF-1.4")
+    f = tmp_path / "essay.docx"
+    f.write_bytes(b"PK\x03\x04")
     assert upload(client, f).status_code == 415
 
 

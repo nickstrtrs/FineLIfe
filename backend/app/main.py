@@ -7,7 +7,7 @@ from app.config import get_settings
 from app.db import init_db
 from app.jobs import Worker
 from app.pipeline import PIPELINE
-from app.routers import lectures, topics
+from app.routers import assist, lectures, topics
 from app.routers import settings as settings_routes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -29,6 +29,7 @@ app = FastAPI(title="FineLife", version="0.1.0", lifespan=lifespan)
 app.include_router(lectures.router)
 app.include_router(settings_routes.router)
 app.include_router(topics.router)
+app.include_router(assist.router)
 
 
 @app.get("/api/health")

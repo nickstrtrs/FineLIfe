@@ -1,7 +1,7 @@
 """Database tables.
 
 Tables are added in the phase that first needs them (SPEC.md §4):
-Phase 1 `Lecture`, `Job`; Phase 2 `Segment`; Phase 4 `Topic`, `LlmCall`; Phase 6 `ChatMessage`; Phase 7 `UserSettings`, `Adaptation`; Phase 8 `Slide`.
+Phase 1 `Lecture`, `Job`; Phase 2 `Segment`; Phase 4 `Topic`, `LlmCall`; Phase 6 `ChatMessage`; Phase 7 `UserSettings`, `Adaptation`; Phase 8 `Slide`; UI languages: `TextTranslation`.
 """
 
 from datetime import UTC, datetime
@@ -22,6 +22,7 @@ def new_id() -> str:
 class MediaKind(StrEnum):
     video = "video"
     audio = "audio"
+    document = "document"  # a PDF: positions are page numbers instead of seconds
 
 
 class LectureStatus(StrEnum):
@@ -45,8 +46,9 @@ class Lecture(SQLModel, table=True):
     # Relative to settings.lectures_dir, e.g. "<id>/original.mp4", so the data folder can move.
     media_path: str
     kind: MediaKind
-    duration_s: float
+    duration_s: float  # 0 for a PDF
     size_bytes: int
+    pages: int | None = None  # PDFs only
     status: LectureStatus = LectureStatus.uploaded
     stage: str | None = None  # current or failed pipeline stage
     error: str | None = None
@@ -155,8 +157,21 @@ class Slide(SQLModel, table=True):
     image: str  # file name inside the lecture's slides/ folder
 
 
+class TextTranslation(SQLModel, table=True):
+    """A cached translation of one piece of a lecture's text (note, line, slide, answer)
+    into a UI language, so each text is translated once."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    source_hash: str = Field(index=True)  # sha256 of the original text
+    lang: str  # "el" | "en"
+    text: str
+
+
 class Segment(SQLModel, table=True):
-    """One transcript line. Everything generated later points at `idx`."""
+    """One transcript line. Everything generated later points at `idx`.
+    For a PDF lecture it is a line of the document's text, and start_s/end_s
+    hold its 0-based page number: "position" means seconds or pages by kind."""
 
     id: int | None = Field(default=None, primary_key=True)
     lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")

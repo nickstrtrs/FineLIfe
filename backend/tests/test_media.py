@@ -59,7 +59,8 @@ def test_hevc_needs_transcode(tmp_path):
 def test_allowed_extensions():
     assert storage.is_allowed("Lecture 1.MP4")
     assert storage.is_allowed("talk.m4a")
-    assert not storage.is_allowed("slides.pdf")
+    assert storage.is_allowed("slides.PDF")
+    assert not storage.is_allowed("essay.docx")
     assert not storage.is_allowed("noext")
 
 

@@ -10,6 +10,8 @@ ALLOWED_EXTENSIONS = {
     "mp4", "m4v", "mov", "webm", "mkv",
     # audio
     "mp3", "m4a", "aac", "wav", "ogg", "oga", "flac", "aiff", "aif",
+    # documents (slides, notes, readings)
+    "pdf",
 }
 
 CHUNK = 1024 * 1024  # 1 MiB

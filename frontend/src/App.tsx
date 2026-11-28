@@ -1,42 +1,47 @@
-import { BrowserRouter, NavLink, Route, Routes } from "react-router";
-import { SettingsProvider } from "./liyw/SettingsContext.tsx";
-import Library from "./pages/Library.tsx";
-import Settings from "./pages/Settings.tsx";
-import Study from "./pages/Study.tsx";
-import Upload from "./pages/Upload.tsx";
+import { BrowserRouter, Route, Routes } from "react-router";
+import { LecturesProvider } from "./api/LecturesProvider";
+import { I18nProvider, useT } from "./i18n/I18nProvider";
+import { AppShell } from "./layout/AppShell";
+import { A11yProvider } from "./lib/accessibility";
+import { ProfileProvider } from "./lib/profile";
+import AccessibilitySettings from "./pages/AccessibilitySettings";
+import Home from "./pages/Home";
+import Lectures from "./pages/Lectures";
+import Placeholder from "./pages/Placeholder";
+import Profile from "./pages/Profile";
+import LecturePage from "./lecture/LecturePage";
 
-function navClass({ isActive }: { isActive: boolean }) {
-  return `rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-neutral-900 text-white" : "hover:bg-neutral-100"}`;
+function AppRoutes() {
+  const t = useT();
+  return (
+    <Routes>
+      <Route path="/onboarding" element={<Placeholder title={t.nav.onboarding} step={2} />} />
+      <Route element={<AppShell />}>
+        <Route index element={<Home />} />
+        <Route path="lectures" element={<Lectures />} />
+        <Route path="lectures/:id" element={<LecturePage />} />
+        <Route path="lectures/:id/learn" element={<Placeholder title={t.nav.newLecture} step={5} />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="settings/accessibility" element={<AccessibilitySettings />} />
+        <Route path="accessibility-statement" element={<Placeholder title={t.nav.accessibilityStatement} step={6} />} />
+        <Route path="*" element={<Placeholder title={t.errors.http404} step={1} />} />
+      </Route>
+    </Routes>
+  );
 }
 
 export default function App() {
   return (
-    <SettingsProvider>
-    <BrowserRouter>
-      <header className="border-b border-neutral-200 bg-white">
-        <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3">
-          <span className="mr-auto text-lg font-semibold">FineLife</span>
-          <NavLink to="/" end className={navClass}>
-            Library
-          </NavLink>
-          <NavLink to="/upload" className={navClass}>
-            Upload
-          </NavLink>
-          <NavLink to="/settings" className={navClass}>
-            Settings
-          </NavLink>
-        </nav>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <Routes>
-          <Route path="/" element={<Library />} />
-          <Route path="/upload" element={<Upload />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/lectures/:id" element={<Study />} />
-          <Route path="*" element={<p>Page not found.</p>} />
-        </Routes>
-      </main>
-    </BrowserRouter>
-    </SettingsProvider>
+    <I18nProvider>
+      <A11yProvider>
+        <ProfileProvider>
+          <LecturesProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </LecturesProvider>
+        </ProfileProvider>
+      </A11yProvider>
+    </I18nProvider>
   );
 }

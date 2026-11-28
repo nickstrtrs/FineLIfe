@@ -22,9 +22,10 @@ from app.config import Settings
 from app.llm import client as llm
 from app.llm import prompts
 from app.llm.schemas import AdaptedTopic, AdaptStep, AnalogyPair
-from app.models import Adaptation, Segment, Topic
+from app.models import Adaptation, Lecture, Segment, Topic
 from app.pipeline.outline import lecture_prompt_parts, load_slides
 from app.pipeline.validate import InvalidOutput, clean_text, fit_lines, repair_quiz
+from app.translate import LANGUAGE_NAMES
 
 log = logging.getLogger(__name__)
 
@@ -93,6 +94,7 @@ class AdaptOptions:
     interest: str
     literal: bool
     step_by_step: bool
+    lang: str | None = None  # the language to write in (the UI language); None = the lecture's
 
 
 @dataclass(frozen=True)
@@ -115,7 +117,7 @@ def clean_interest(text: str) -> str:
 
 def cache_key(opts: AdaptOptions) -> str:
     raw = json.dumps(
-        {"v": PROMPT_VERSION, "interest": opts.interest.casefold(), "literal": opts.literal, "steps": opts.step_by_step},
+        {"v": PROMPT_VERSION, "interest": opts.interest.casefold(), "literal": opts.literal, "steps": opts.step_by_step, "lang": opts.lang},
         sort_keys=True,
     )
     return hashlib.sha256(raw.encode()).hexdigest()[:32]
@@ -164,7 +166,7 @@ def repair_adaptation(adapted: AdaptedTopic, start: int, end: int, step_by_step:
 
 def adapt_topic(settings: Settings, engine: Engine, topic_id: int, opts: AdaptOptions, *, regenerate: bool = False) -> AdaptResult:
     interest = clean_interest(opts.interest)
-    opts = AdaptOptions(interest=interest, literal=opts.literal, step_by_step=opts.step_by_step)
+    opts = AdaptOptions(interest=interest, literal=opts.literal, step_by_step=opts.step_by_step, lang=opts.lang)
     key = cache_key(opts)
 
     with Session(engine) as s:
@@ -182,11 +184,12 @@ def adapt_topic(settings: Settings, engine: Engine, topic_id: int, opts: AdaptOp
         topic_count = len(s.exec(select(Topic.id).where(Topic.lecture_id == lecture_id)).all())
         segs = list(s.exec(select(Segment).where(Segment.lecture_id == lecture_id).order_by(col(Segment.idx))))
         slides = load_slides(s, lecture_id)
+        kind = s.get(Lecture, lecture_id).kind
         title, one_line, idx, start, end = topic.title, topic.one_line, topic.idx, topic.start_seg, topic.end_seg
     if not segs:
         raise AdaptError(409, "This lecture has no transcript yet.")
 
-    system, context = lecture_prompt_parts(segs, slides)
+    system, context = lecture_prompt_parts(segs, slides, kind)
     task = prompts.render(
         "adapt",
         topic_number=idx + 1,
@@ -198,6 +201,7 @@ def adapt_topic(settings: Settings, engine: Engine, topic_id: int, opts: AdaptOp
         interest=interest,
         step_rule=STEP_RULE[opts.step_by_step],
         literal_rule=LITERAL_RULE if opts.literal else "",
+        language_rule=f"Write in {LANGUAGE_NAMES[opts.lang]}" if opts.lang in LANGUAGE_NAMES else "Write in the language the lecture is given in",
     )
 
     def call(task_text: str, purpose: str) -> AdaptedTopic:

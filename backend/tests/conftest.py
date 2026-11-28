@@ -60,18 +60,39 @@ class FakeLLM:
         self.fail: dict[str, Exception] = {}  # purpose -> error to raise (once)
         self.answer = None
         self.slides_read = 0
+        self.translation_drop_one = False
         self.slide_reader = None
 
     def structured(self, prompt, schema, *, purpose, lecture_id, effort="medium", max_tokens=0):
         import re
 
-        from app.llm.schemas import AdaptedTopic, Answer, AnswerPart, Flashcard, SlideBatch, GlossaryTerm, KeyPoint, Outline, OutlineTopic, QuizQuestion, TopicNotes
+        from app.llm.schemas import A11ySuggestion, AdaptedTopic, Answer, AnswerPart, Flashcard, InterestWord, SlideBatch, Translations, GlossaryTerm, KeyPoint, Outline, OutlineTopic, QuizQuestion, TopicNotes
 
         self.calls.append(purpose)
         self.prompts.append(prompt)
         self.efforts.append(effort)
         if purpose in self.fail:
             raise self.fail.pop(purpose)
+        if schema is Translations:
+            import json as _json
+
+            items = _json.loads(re.search(r"<items>\n(.*)\n</items>", prompt.task, re.S).group(1))
+            lang = "el" if "into Greek" in prompt.task else "en"
+            if self.translation_drop_one:
+                items = items[:-1]
+            return Translations(items=[f"[{lang}] {x}" for x in items])
+        if schema is InterestWord:
+            said = re.search(r"<said>\n(.*)\n</said>", prompt.task, re.S).group(1)
+            return InterestWord(interest=f"«{said.split()[-1].title()}»!")
+        if schema is A11ySuggestion:
+            said = re.search(r"<said>\n(.*)\n</said>", prompt.task, re.S).group(1).lower()
+            dys = "dyslexia" in said
+            return A11ySuggestion(
+                text_scale=3 if "vision" in said else 1, font="dyslexia" if dys else "default", line_height=1.9 if dys else 1.6,
+                letter_spacing=0.08 if dys else 0, word_spacing=0.12 if dys else 0, paragraph_spacing=1.75 if dys else 1,
+                theme="system", strong_focus=False, calm="adhd" in said, focus_mode="adhd" in said, large_targets=False,
+                no_drag=False, read_aloud=dys, tts_rate=1, literal=True, summary="I made the text easier to read.",
+            )
         if schema is SlideBatch:
             return self._slides(prompt)
         if schema is AdaptedTopic:

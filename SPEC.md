@@ -1,6 +1,6 @@
 # Lecture to Interactive Notes: Spec
 
-Upload a lecture recording and get study notes in which every item links to the moment it was said.
+Upload a lecture recording (or a PDF of slides, notes or a reading) and get study notes in which every item links to the moment it was said (or the page it is on).
 We build it step by step: one file at a time, and each step's check passes before the next step starts (§8).
 
 ## 1. Scope
@@ -40,6 +40,7 @@ adaptations    id, topic_id, cache_key, payload_json
 settings       one row: interest, literal, step_by_step, dyslexia, font_size, tts_rate
 ```
 **Core rule:** every generated item stores a segment index, and the backend maps it to a time. The model never outputs raw timestamps.
+**PDFs:** a PDF lecture skips the audio stages (`read_pdf` renders pages and extracts text; pages without text are read with vision). Its segments are lines of text and their position is the page number, so every link opens the right page in a page viewer instead of seeking a player.
 
 ## 5. AI
 **Defaults:**

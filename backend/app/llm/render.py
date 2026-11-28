@@ -41,7 +41,13 @@ def render_slide(slide: SlideLike) -> str:
     return "\n".join([head, *([title] if title else []), *body, f"[End of slide {slide.idx + 1}]"])
 
 
-def render_transcript(lines: Iterable[LineLike], slides: Sequence[SlideLike] = ()) -> str:
+def page_label(position: float) -> str:
+    return f"p. {int(position) + 1}"
+
+
+def render_transcript(lines: Iterable[LineLike], slides: Sequence[SlideLike] = (), *, pages: bool = False) -> str:
+    """`pages=True` for a PDF lecture: each line's position is its page, shown as `[p. 3]`."""
+    where = page_label if pages else clock
     by_line: dict[int, list[SlideLike]] = {}
     for s in slides:
         if s.text.strip():  # an unread slide adds nothing the model can use
@@ -49,5 +55,5 @@ def render_transcript(lines: Iterable[LineLike], slides: Sequence[SlideLike] = (
     out = []
     for line in lines:
         out += [render_slide(s) for s in by_line.get(line.idx, [])]
-        out.append(f"L{line.idx} [{clock(line.start_s)}] {' '.join(line.text.split())}")
+        out.append(f"L{line.idx} [{where(line.start_s)}] {' '.join(line.text.split())}")
     return "\n".join(out)

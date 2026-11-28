@@ -1,0 +1,180 @@
+/*
+ * Design tokens from ui-style-guide-likearth.txt (§2 colours, §3 type, §5 shapes),
+ * as CSS variables. Themes and accessibility settings change these variables on
+ * <html> (data-theme, data-font, data-large-targets, ...), so every component follows.
+ *
+ * Contrast was computed for every text/background pair used (WCAG 2.1 AA). Deviations
+ * from the guide, where its own values fail:
+ *  - progress fill: --green-text instead of --green-500 (green-500 on the #E5E5E5 track is 1.66:1; needs 3:1)
+ *  - disabled text: #595959 instead of #6B6B6B on #E5E5E5 (4.23:1 -> 5.6:1; stricter than WCAG requires)
+ *  - text-input borders: #858585 (3.7:1), so fields are visible (1.4.11); #CFCFCF is decorative only
+ *  - main buttons are light cyan (user's choice) instead of green: #5DD9F5 with #053340 text (8.2:1);
+ *    green stays for success and the mascot
+ */
+
+:root {
+  /* backgrounds */
+  --bg-page: #fff8ec;
+  --bg-surface: #ffffff;
+  --bg-sky: #ddf4ff;
+  --bg-pink-soft: #ffe4f3;
+  --bg-sunken: #f6eedd;
+
+  /* text */
+  --text-primary: #2b2b2b;
+  --text-secondary: #5e5e5e;
+  --text-link: #0b6ba8;
+
+  /* primary green */
+  --green-500: #58cc02;
+  --green-700: #3f9200;
+  --green-ink: #102b00;
+  --green-text: #2f7a00;
+
+  /* main buttons: light cyan */
+  --btn-bg: #5dd9f5;
+  --btn-shadow: #1a8fb0;
+  --btn-ink: #053340;
+
+  /* secondary */
+  --blue-400: #1cb0f6;
+  --blue-600: #1287c2;
+  --blue-ink: #062a3d;
+  --pink-400: #ff86d0; /* decorative only, never text */
+  --yellow-400: #ffc800;
+  --yellow-ink: #3d2e00;
+
+  /* feedback */
+  --success-bg: #d7ffb8;
+  --success-text: #2f7a00;
+  --error-bg: #ffe1e1;
+  --error-text: #b3261e;
+  --focus-ring: #1a4dff;
+
+  /* lines and disabled */
+  --border: #e5e5e5; /* cards, decorative */
+  --border-strong: #cfcfcf; /* secondary buttons, tiles (identified by their text) */
+  --border-input: #858585; /* text fields: must be visible */
+  --disabled-bg: #e5e5e5;
+  --disabled-text: #595959;
+  --disabled-shadow: #cfcfcf;
+  --progress-track: #e5e5e5;
+  --progress-fill: var(--green-text);
+
+  /* shapes (§5) */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+
+  /* accessibility settings (set from the Accessibility page) */
+  --font-scale: 1; /* 1 - 2 (100-200%) */
+  --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --leading-body: 1.6;
+  --tracking-body: 0em;
+  --word-spacing: 0em;
+  --paragraph-spacing: 1em; /* space after paragraphs (WCAG 1.4.12 asks to allow 2x the font size) */
+  --focus-width: 3px;
+  --target-min: 48px; /* minimum size of buttons and controls */
+  --motion: 1; /* 0 = calm mode / reduced motion */
+
+  color-scheme: light;
+}
+
+/* Dark theme (§2) */
+:root[data-theme="dark"] {
+  --bg-page: #131f24;
+  --bg-surface: #1f2f36;
+  --bg-sky: #16323f;
+  --bg-pink-soft: #3a2433;
+  --bg-sunken: #182830;
+  --text-primary: #f1f7fb;
+  --text-secondary: #b6c4cc;
+  --text-link: #7cc8ff;
+  --green-500: #79e02a;
+  --green-700: #4f9a12;
+  --green-ink: #0b1a00;
+  --green-text: #79e02a;
+  --btn-bg: #67e8f9;
+  --btn-shadow: #1f9fb8;
+  --btn-ink: #062a33;
+  --blue-400: #49c0f8;
+  --blue-600: #1f8fca;
+  --success-bg: #1d3a12;
+  --success-text: #9cef5c;
+  --error-bg: #3d1b1b;
+  --error-text: #ff8a80;
+  --focus-ring: #ffd400;
+  --border: #2f444d;
+  --border-strong: #4a616b;
+  --border-input: #6b7f89;
+  --disabled-bg: #2a3a41;
+  --disabled-text: #a7b4ba;
+  --disabled-shadow: #1a272d;
+  --progress-track: #2f444d;
+  --progress-fill: #79e02a;
+  color-scheme: dark;
+}
+
+/* High contrast (§2): black / white / yellow focus */
+:root[data-theme="contrast"] {
+  --bg-page: #000000;
+  --bg-surface: #000000;
+  --bg-sky: #000000;
+  --bg-pink-soft: #000000;
+  --bg-sunken: #000000;
+  --text-primary: #ffffff;
+  --text-secondary: #ffffff;
+  --text-link: #ffd400;
+  --green-500: #ffd400;
+  --green-700: #ffffff;
+  --green-ink: #000000;
+  --green-text: #ffd400;
+  --btn-bg: #ffd400;
+  --btn-shadow: #ffffff;
+  --btn-ink: #000000;
+  --blue-400: #ffffff;
+  --blue-600: #ffffff;
+  --blue-ink: #000000;
+  --yellow-400: #ffd400;
+  --yellow-ink: #000000;
+  --success-bg: #000000;
+  --success-text: #ffd400;
+  --error-bg: #000000;
+  --error-text: #ffffff;
+  --focus-ring: #ffd400;
+  --border: #ffffff;
+  --border-strong: #ffffff;
+  --border-input: #ffffff;
+  --disabled-bg: #000000;
+  --disabled-text: #ffffff;
+  --disabled-shadow: #ffffff;
+  --progress-track: #000000;
+  --progress-fill: #ffd400;
+  color-scheme: dark;
+}
+
+/* Dyslexia-friendly font. Atkinson Hyperlegible and OpenDyslexic have no Greek letters,
+   so Greek uses Didact Gothic (single-storey a/g, made for learning to read). */
+:root[data-font="dyslexia"] {
+  --font-ui: "Atkinson Hyperlegible", "Didact Gothic", system-ui, sans-serif;
+}
+:root[data-font="dyslexia"]:lang(el) {
+  --font-ui: "Didact Gothic", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+:root[data-large-targets="true"] {
+  --target-min: 60px;
+}
+
+:root[data-strong-focus="true"] {
+  --focus-width: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0;
+  }
+}
+:root[data-calm="true"] {
+  --motion: 0;
+}

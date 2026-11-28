@@ -22,6 +22,7 @@ from app.llm import prompts
 from app.llm.schemas import Answer, AnswerPart
 from app.models import ChatMessage, ChatRole, Lecture, Segment
 from app.pipeline.outline import lecture_prompt_parts, load_slides
+from app.translate import LANGUAGE_NAMES
 
 MAX_QUESTION_CHARS = 1000
 HISTORY_MESSAGES = 6  # the last 3 exchanges go along, so "why?" and "give an example" work
@@ -106,7 +107,7 @@ def chat_history(session: Session, lecture_id: str, limit: int | None = None) ->
     return recent[::-1]
 
 
-def ask(settings: Settings, engine: Engine, lecture_id: str, question: str) -> Exchange:
+def ask(settings: Settings, engine: Engine, lecture_id: str, question: str, *, lang: str | None = None) -> Exchange:
     """Answer `question` and store both turns. Nothing is stored if the AI call fails."""
     q = clean_question(question)
     with Session(engine) as s:
@@ -116,11 +117,13 @@ def ask(settings: Settings, engine: Engine, lecture_id: str, question: str) -> E
         segs = list(s.exec(select(Segment).where(Segment.lecture_id == lecture_id).order_by(col(Segment.idx))))
         history = chat_history(s, lecture_id, limit=HISTORY_MESSAGES)
         slides = load_slides(s, lecture_id)
+        kind = lec.kind
     if not segs:
         raise AskError(409, "You can ask questions once the transcript is ready.")
 
-    system, context = lecture_prompt_parts(segs, slides)
-    task = prompts.render("ask", history=render_history(history), question=q)
+    system, context = lecture_prompt_parts(segs, slides, kind)
+    answer_language = f"Answer in {LANGUAGE_NAMES[lang]}." if lang in LANGUAGE_NAMES else "Answer in the language the student asks in."
+    task = prompts.render("ask", history=render_history(history), question=q, answer_language=answer_language)
     try:
         client = llm.get_llm(settings, engine, interactive=True)
         raw = client.structured(

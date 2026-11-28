@@ -15,7 +15,7 @@ Rules:
 - Use one analogy from the interest and keep it the same across all steps.
 {step_rule}
 {literal_rule}
-- Write in the language the lecture is given in. Use short, plain sentences.
+- {language_rule}. Use short, plain sentences.
 
 Fields:
 - `steps`: the explanation. `lines` on every step: 1-3 line numbers where the lecturer says what that step explains.
