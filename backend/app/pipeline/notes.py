@@ -1,8 +1,8 @@
-"""Stage 5: notes for each topic (one Claude call per topic, run in parallel).
+"""Stage 5: notes for each topic (one AI call per topic, run in parallel).
 
 Topics that already have notes are skipped, so Retry only redoes the ones
-that failed. The outline call has already written the shared prompt prefix
-(system + transcript) to the cache, so these calls read it at ~5% of the price.
+that failed. Every call starts with the same prefix (system + transcript),
+which the outline call has just sent, so the provider can serve it from cache.
 """
 
 import logging
@@ -20,7 +20,6 @@ from app.pipeline.validate import dedupe_glossary, repair_notes
 
 log = logging.getLogger(__name__)
 
-PARALLEL_CALLS = 4
 
 
 def notes_for_lecture(ctx: StageContext) -> None:
@@ -56,7 +55,7 @@ def notes_for_lecture(ctx: StageContext) -> None:
             raw = client.structured(llm.Prompt(system, context, task), TopicNotes, purpose=f"notes:{topic.idx}", lecture_id=lec.id)
             return repair_notes(raw, topic.start_seg, topic.end_seg)
 
-        pool = ThreadPoolExecutor(max_workers=PARALLEL_CALLS, thread_name_prefix="notes")
+        pool = ThreadPoolExecutor(max_workers=ctx.settings.parallel_calls, thread_name_prefix="notes")
         try:
             pending: dict[Future[TopicNotes], Topic] = {pool.submit(generate, t): t for t in todo}
             while pending:

@@ -1,4 +1,4 @@
-"""Shapes Claude must return (structured outputs). Line numbers are transcript
+"""Shapes the AI model must return (structured outputs). Line numbers are transcript
 line numbers (`L42` -> 42). Counts and ranges are checked in code
 (pipeline/validate.py), not in the schema, so the schema stays simple."""
 

@@ -80,7 +80,7 @@ class Topic(SQLModel, table=True):
 
 
 class LlmCall(SQLModel, table=True):
-    """One Claude API call, for measuring cost."""
+    """One AI API call (Gemini or Claude), for measuring cost."""
 
     id: int | None = Field(default=None, primary_key=True)
     lecture_id: str | None = Field(default=None, foreign_key="lecture.id", index=True, ondelete="CASCADE")

@@ -1,4 +1,4 @@
-"""Check and repair what Claude returns before it is stored.
+"""Check and repair what the AI model returns before it is stored.
 
 The model is asked for valid output, but code makes the guarantees the UI
 relies on: topics cover the transcript exactly once, and every line number
@@ -41,7 +41,7 @@ def repair_outline(outline: Outline, n_lines: int) -> list[TopicRange]:
     raw = [(s, max(s, e), t) for s, e, t in raw]  # end before start -> one-line topic
     raw.sort(key=lambda r: (r[0], r[1]))
     if not raw:
-        raise InvalidOutput("Claude returned no topics")
+        raise InvalidOutput("The AI model returned no topics. Retry usually fixes this.")
 
     out: list[TopicRange] = []
     next_start = 0

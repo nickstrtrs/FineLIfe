@@ -1,6 +1,6 @@
-"""How the transcript is shown to Claude.
+"""How the transcript is shown to the AI model.
 
-One line per segment: `L42 [12:34] text`. Claude cites lines by number and the
+One line per segment: `L42 [12:34] text`. The model cites lines by number and the
 backend maps numbers to times, so the model never writes raw timestamps.
 The output must be byte-identical for the same transcript: it is the cached
 prefix of every call for a lecture.

@@ -1,6 +1,10 @@
-"""The one place that talks to Claude.
+"""The one place that talks to the AI model.
 
-Every call:
+`get_llm()` returns the provider chosen by LLM_PROVIDER: Gemini (default,
+app/llm/gemini.py) or Claude (`ClaudeClient` below). Both implement `LLM`, so
+the pipeline doesn't care which one runs.
+
+Claude calls:
 - sends the same system prompt + transcript first, with a cache breakpoint on
   the transcript, so later calls for the same lecture read it from cache;
 - asks for structured output validated against a Pydantic model;
@@ -31,15 +35,17 @@ Effort = Literal["low", "medium", "high", "xhigh", "max"]
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 DEFAULT_MAX_TOKENS = 32000
 
-# USD per million tokens: input, output, cache read, cache write (5-minute TTL = 1.25x input).
+# USD per million tokens: input, output, cache read, cache write.
+# Paid-tier list prices; on Gemini's free tier the real cost is $0.
 PRICING: dict[str, tuple[float, float, float, float]] = {
     "claude-opus-5-5": (4.00, 20.00, 0.20, 5.00),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50),
+    "gemini-3.8-flash": (0.75, 3.75, 0.075, 0.0),  # until 2026-12-31; doubles from 2027-01-01
 }
 
 
 class LLMError(Exception):
-    """A Claude call failed; the message is written for the student to read."""
+    """An AI call failed; the message is written for the student to read."""
 
 
 @dataclass(frozen=True)
@@ -132,30 +138,59 @@ class ClaudeClient:
     def _log(self, message: object, purpose: str, lecture_id: str | None, duration_s: float) -> None:
         usage = getattr(message, "usage", None)
         read = lambda name: int(getattr(usage, name, 0) or 0)  # noqa: E731
-        model = getattr(message, "model", None) or self.model
-        row = LlmCall(
+        record_usage(
+            self.engine,
             lecture_id=lecture_id,
             purpose=purpose,
-            model=model,
+            model=getattr(message, "model", None) or self.model,
             input_tokens=read("input_tokens"),
             output_tokens=read("output_tokens"),
-            cache_read_tokens=read("cache_read_input_tokens"),
-            cache_write_tokens=read("cache_creation_input_tokens"),
-            duration_s=round(duration_s, 2),
+            cache_read=read("cache_read_input_tokens"),
+            cache_write=read("cache_creation_input_tokens"),
+            duration_s=duration_s,
             stop_reason=getattr(message, "stop_reason", None),
             request_id=getattr(message, "_request_id", None),
         )
-        row.cost_usd = cost_usd(model, row.input_tokens, row.output_tokens, row.cache_read_tokens, row.cache_write_tokens)
-        log.info(
-            "Claude %s: in=%d out=%d cache_read=%d cache_write=%d $%.4f %.1fs",
-            purpose, row.input_tokens, row.output_tokens, row.cache_read_tokens, row.cache_write_tokens, row.cost_usd, duration_s,
-        )
-        try:
-            with Session(self.engine) as s:
-                s.add(row)
-                s.commit()
-        except Exception:  # logging must never fail the stage (e.g. lecture deleted meanwhile)
-            log.exception("Could not record LLM usage")
+
+
+def record_usage(
+    engine: Engine,
+    *,
+    lecture_id: str | None,
+    purpose: str,
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cache_read: int,
+    cache_write: int,
+    duration_s: float,
+    stop_reason: str | None,
+    request_id: str | None,
+) -> None:
+    """Log one call's tokens and (paid-tier) cost to the LlmCall table. Never raises."""
+    row = LlmCall(
+        lecture_id=lecture_id,
+        purpose=purpose,
+        model=model,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cache_read_tokens=cache_read,
+        cache_write_tokens=cache_write,
+        cost_usd=cost_usd(model, input_tokens, output_tokens, cache_read, cache_write),
+        duration_s=round(duration_s, 2),
+        stop_reason=stop_reason,
+        request_id=request_id,
+    )
+    log.info(
+        "%s %s: in=%d out=%d cache_read=%d cache_write=%d $%.4f %.1fs",
+        model, purpose, input_tokens, output_tokens, cache_read, cache_write, row.cost_usd, duration_s,
+    )
+    try:
+        with Session(engine) as s:
+            s.add(row)
+            s.commit()
+    except Exception:  # logging must never fail the stage (e.g. lecture deleted meanwhile)
+        log.exception("Could not record LLM usage")
 
 
 def _friendly(e: anthropic.APIError) -> LLMError:
@@ -175,4 +210,10 @@ def _friendly(e: anthropic.APIError) -> LLMError:
 
 
 def get_llm(settings: Settings, engine: Engine) -> LLM:
-    return ClaudeClient(settings, engine)
+    if settings.llm_provider == "claude":
+        return ClaudeClient(settings, engine)
+    from app.llm.gemini import GeminiClient  # imported lazily: only needed for Gemini
+
+    return GeminiClient(settings, engine)
+
+_real_get_llm = get_llm  # tests swap get_llm for a fake; this keeps the real one reachable

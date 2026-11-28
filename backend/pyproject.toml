@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=2.14.0",
     "fastapi>=0.165.0",
+    "google-genai>=3.6.1",
     "mlx-whisper>=0.4.3",
     "pydantic-settings>=2.16.3",
     "python-multipart>=0.0.34",

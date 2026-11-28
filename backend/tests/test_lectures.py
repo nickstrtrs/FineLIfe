@@ -196,13 +196,13 @@ def test_notes_failure_keeps_finished_topics_and_retry_finishes(client, fake_llm
 
 
 def test_missing_api_key_fails_at_outline_with_clear_message(client, monkeypatch, video):
-    from app.llm.client import ClaudeClient
+    from app.llm import client as llm_client
 
-    monkeypatch.setattr("app.llm.client.get_llm", lambda settings, engine: ClaudeClient(settings, engine))
+    monkeypatch.setattr("app.llm.client.get_llm", llm_client.__dict__["_real_get_llm"])
     lec = upload(client, video).json()
     failed = wait_for_status(client, lec["id"])
     assert failed["status"] == "failed" and failed["stage"] == "outline"
-    assert "No Anthropic API key" in failed["error"]
+    assert "No Gemini API key" in failed["error"] and "aistudio.google.com/apikey" in failed["error"]
     # the transcript is still there to study
     assert client.get(f"/api/lectures/{lec['id']}/transcript").json()["segments"]
 

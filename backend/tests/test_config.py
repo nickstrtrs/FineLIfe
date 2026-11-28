@@ -58,3 +58,7 @@ def test_blank_dotenv_key_does_not_hide_shell_key(tmp_path, monkeypatch):
     env.write_text("ANTHROPIC_API_KEY=\n")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "from-shell")
     assert Settings(_env_file=env, data_dir=tmp_path).anthropic_api_key == "from-shell"
+
+
+def test_info_reports_provider(client):
+    assert client.get("/api/info").json() == {"llm_provider": "gemini", "llm_model": "gemini-3.8-flash"}

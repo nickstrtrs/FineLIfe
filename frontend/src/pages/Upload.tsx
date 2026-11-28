@@ -1,6 +1,6 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router";
-import { ACCEPTED_EXTENSIONS, uploadLecture } from "../api.ts";
+import { ACCEPTED_EXTENSIONS, getInfo, uploadLecture, type AppInfo } from "../api.ts";
 import { formatBytes } from "../format.ts";
 
 type Phase = { name: "idle" } | { name: "uploading"; progress: number } | { name: "error"; message: string };
@@ -146,10 +146,24 @@ export default function Upload() {
         )}
       </div>
 
-      <p className="mt-6 text-sm text-neutral-500">
-        Your recording and its transcription stay on this computer. Only the transcript text is sent to Claude to
-        write your notes.
-      </p>
+      <PrivacyNote />
     </section>
+  );
+}
+
+/** Says where the transcript goes, so students can decide what to upload. */
+function PrivacyNote() {
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  useEffect(() => {
+    getInfo().then(setInfo, () => setInfo(null));
+  }, []);
+  const where = info?.llm_provider === "claude" ? "Anthropic’s Claude API" : "Google’s Gemini API";
+  return (
+    <p className="mt-6 text-sm text-neutral-500">
+      Your recording and its transcription stay on this computer. Only the transcript text is sent to {where} to write
+      your notes.
+      {info?.llm_provider !== "claude" &&
+        " On Gemini’s free tier, Google may use what you send to improve its products, so avoid uploading recordings with private or sensitive content."}
+    </p>
   );
 }

@@ -12,10 +12,10 @@ We build it step by step: one file at a time, and each step's check passes befor
 - **Media:** `ffmpeg` / `ffprobe`
 - **Transcription:** local `mlx-whisper` (`whisper-large-v3-turbo`, word timestamps), behind a `Transcriber` interface
 - **Jobs:** an in-process worker thread plus a `jobs` table
-- **LLM:** `anthropic` SDK, `claude-opus-5-5`
+- **LLM:** Google Gemini via the `google-genai` SDK, `gemini-3.8-flash` (free tier). Claude (`anthropic` SDK) remains as an option: `LLM_PROVIDER=claude`
 - **Frontend:** React, TypeScript, Vite, Tailwind. HTML5 media element. Web Speech API for read-aloud
 
-Privacy: media and transcription stay on the machine. Only transcript text goes to the Claude API.
+Privacy: media and transcription stay on the machine. Only transcript text goes to the AI provider. On Gemini's free tier, Google may use it to improve its products; the upload page says so.
 
 ## 3. Pipeline
 One job per lecture. Stages run in order, each one can be re-run safely, and Retry restarts from the stage that failed.
@@ -43,13 +43,13 @@ settings       one row: interest, literal, step_by_step, dyslexia, font_size, tt
 
 ## 5. AI
 **Defaults:**
-- Use `client.messages.parse` with Pydantic schemas (structured outputs).
-- Set effort explicitly: `medium`, or `low` for Ask.
-- Stream long calls.
-- Send the `server-side-fallback-2026-07-01` beta with `fallbacks: "default"`, and check `stop_reason` before using a response.
-- Keep all of this in `llm/client.py`, which also logs usage.
+- One interface (`LLM.structured(prompt, schema)` in `llm/client.py`); `get_llm()` picks Gemini (`llm/gemini.py`) or Claude.
+- Structured output from Pydantic schemas, validated again with Pydantic.
+- Effort `medium` (Gemini `thinking_level`), or `low` for Ask.
+- Check finish/block reasons before using a response; retry 429 and 5xx with back-off (the free tier has low per-minute limits, so notes run 2 calls at a time).
+- Log usage for every call (`LlmCall`; `GET /api/lectures/{id}/usage`).
 
-**Transcript format:** one line per segment, `[s0042 | 12:34] text…`. This is the cached prefix of every call.
+**Transcript format:** one line per segment, `L42 [12:34] text…`. System prompt + transcript are the same prefix in every call, so the provider can cache them (Gemini caches implicitly from about 4k tokens).
 
 **Outline:** returns `topics[{title, start_seg, end_seg}]`. Topics must be contiguous and cover the whole lecture. Code repairs small gaps and overlaps.
 
@@ -64,11 +64,11 @@ quiz[{question, options[4], correct_index, explanation, seg_idx}]  3
 Content comes only from the lecture. Validation in code: indexes must fall inside the topic (clamp them, or drop the item), each quiz has 4 distinct options, and glossary terms are de-duplicated across the lecture.
 
 **Ask:**
-- Citations on a custom-content document made of transcript chunks of about 30 s. Each `content_block_location` maps to a time.
-- If the lecture doesn't cover the question, the answer says so.
-- Chat history is kept, and answers stream to the browser over SSE.
+- Structured answer: `covered` (bool) plus `parts[{text, lines}]`; every part cites the transcript lines it comes from, and code checks the line numbers exist. (Gemini has no citations feature, so citations are part of the schema, like the notes.)
+- If the lecture doesn't cover the question, `covered` is false and the answer says so.
+- Chat history is kept. Answers arrive whole (no streaming), which is fine with a Flash model.
 
-**Cost:** about $0.50–$1.50 per lecture hour (estimate). Measured in step 15.
+**Cost:** free on Gemini's free tier, within its rate limits. `/usage` also shows the paid-tier equivalent.
 
 ## 6. Learn It Your Way
 - The student picks an interest (free text, max 40 characters, treated as data, with suggestions offered). Any topic can then be re-explained through it.
@@ -135,7 +135,7 @@ Tests use a fake LLM client. Live API calls happen only where marked. Test audio
 **Phase 4: Notes**
 13. Transcript renderer and `llm/client.py`. Check: unit tests. Live: one small call
 14. Outline stage and its validation. Check: gap and overlap tests. Live: sensible topics
-15. Notes stage and its validation. Check: unit tests. Live: cache reads are above 0, and record the cost
+15. Notes stage and its validation. Check: unit tests. Live: notes are correct, and record usage
 
 **Phase 5: Study UI**
 16. Study page and `NotesPanel`. Check: 10 random chips land within about 2 s of the point

@@ -31,3 +31,10 @@ app.include_router(lectures.router)
 @app.get("/api/health")
 def health() -> dict[str, bool]:
     return {"ok": True}
+
+
+@app.get("/api/info")
+def info() -> dict[str, str]:
+    """Which AI provider writes the notes (the upload page's privacy note depends on it)."""
+    s = get_settings()
+    return {"llm_provider": s.llm_provider, "llm_model": s.gemini_model if s.llm_provider == "gemini" else s.claude_model}

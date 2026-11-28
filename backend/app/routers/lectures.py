@@ -280,7 +280,8 @@ def lecture_notes(lecture_id: str, session: Session = Depends(get_session)) -> N
 
 @router.get("/{lecture_id}/usage")
 def lecture_usage(lecture_id: str, session: Session = Depends(get_session)) -> UsageOut:
-    """Claude tokens and cost spent on this lecture (all calls, including retries)."""
+    """AI tokens and cost spent on this lecture (all calls, including retries).
+    `cost_usd` is the paid-tier list price; on Gemini's free tier you pay nothing."""
     _get_or_404(session, lecture_id)
     rows = session.exec(select(LlmCall).where(LlmCall.lecture_id == lecture_id)).all()
     return UsageOut(

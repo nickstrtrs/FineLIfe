@@ -1,4 +1,4 @@
-"""Stage 4: split the transcript into topics (one Claude call)."""
+"""Stage 4: split the transcript into topics (one AI call)."""
 
 from sqlmodel import col, delete, select
 

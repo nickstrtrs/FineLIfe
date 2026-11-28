@@ -11,7 +11,8 @@ from app.transcribe import Transcript, TranscriptSegment, Word
 @pytest.fixture
 def settings(tmp_path, monkeypatch) -> Settings:
     """Isolated settings: a temp data dir, no real .env, no API key."""
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for var in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(var, raising=False)
     s = Settings(_env_file=None, data_dir=tmp_path / "data")
     s.ensure_dirs()
     monkeypatch.setattr("app.main.get_settings", lambda: s)

@@ -115,6 +115,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+export interface AppInfo {
+  llm_provider: "gemini" | "claude";
+  llm_model: string;
+}
+export const getInfo = () => request<AppInfo>("/api/info");
 export const listLectures = () => request<Lecture[]>("/api/lectures");
 export const getLecture = (id: string) => request<Lecture>(`/api/lectures/${id}`);
 export const deleteLecture = (id: string) => request<void>(`/api/lectures/${id}`, { method: "DELETE" });
