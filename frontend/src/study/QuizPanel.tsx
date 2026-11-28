@@ -43,7 +43,8 @@ export default function QuizPanel({ topics }: { topics: Topic[] }) {
   );
 }
 
-function Question({ q, number, answer, onAnswer }: { q: QuizItem; number: number; answer: number | undefined; onAnswer: (i: number) => void }) {
+/** One multiple-choice question. Also used for the themed quiz in Learn It Your Way. */
+export function Question({ q, number, answer, onAnswer }: { q: QuizItem; number: number; answer: number | undefined; onAnswer: (i: number) => void }) {
   const answered = answer !== undefined;
   const correct = answer === q.correct_index;
 
@@ -54,7 +55,7 @@ function Question({ q, number, answer, onAnswer }: { q: QuizItem; number: number
           <span className="mr-1 text-neutral-500">{number}.</span>
           {q.question}
         </legend>
-        <p className="text-xs text-neutral-500">{q.topicTitle}</p>
+        {q.topicTitle && <p className="text-xs text-neutral-500">{q.topicTitle}</p>}
         <div className="mt-3 space-y-2">
           {q.options.map((opt, i) => {
             const isRight = answered && i === q.correct_index;

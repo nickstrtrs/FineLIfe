@@ -1,0 +1,57 @@
+/*
+ * Dyslexia-friendly layout, applied to the whole app when <html> has the class
+ * "dyslexia" (set from the settings by SettingsContext):
+ * - Atkinson Hyperlegible, a typeface designed to keep similar letters distinct;
+ * - more space between lines (about 1.75), letters and words;
+ * - lines of about 65 characters;
+ * - an off-white background and slightly darker grey text, keeping WCAG AA contrast;
+ * - no italics and no justified text.
+ * Text is also a little larger: see rootFontSize() in liyw/liyw.ts.
+ */
+
+html.dyslexia {
+  /* Tailwind's palette is CSS variables, so re-pointing them restyles every component. */
+  --color-neutral-50: #faf6ec; /* page background: off-white */
+  --color-white: #fffdf7; /* cards: a softer white */
+  --color-neutral-400: #6b665e;
+  --color-neutral-500: #57534c;
+  --color-neutral-600: #47433d;
+  --color-neutral-700: #36332e;
+  --color-neutral-900: #1d1b18;
+
+  /* Tailwind's text-size classes carry their own line height; widen them all. */
+  --text-xs--line-height: 1.7;
+  --text-sm--line-height: 1.75;
+  --text-base--line-height: 1.75;
+  --text-lg--line-height: 1.7;
+  --text-xl--line-height: 1.6;
+  --text-2xl--line-height: 1.5;
+}
+
+html.dyslexia body {
+  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  word-spacing: 0.1em;
+}
+
+html.dyslexia .leading-relaxed {
+  line-height: 1.8;
+}
+
+html.dyslexia :is(p, li, dd, dt, legend, label, blockquote, h1, h2, h3, h4) {
+  max-width: 65ch;
+  text-align: left;
+}
+
+html.dyslexia *,
+html.dyslexia *::before,
+html.dyslexia *::after {
+  font-style: normal !important;
+}
+
+/* Timestamps and other monospaced bits keep their font; only spacing changes. */
+html.dyslexia .font-mono {
+  letter-spacing: 0;
+  word-spacing: 0;
+}

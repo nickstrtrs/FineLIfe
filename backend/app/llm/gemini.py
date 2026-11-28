@@ -43,18 +43,31 @@ BLOCKED_FINISH = {
 }
 
 RETRY = types.HttpRetryOptions(
-    attempts=6,  # 1 try + 5 retries
+    attempts=4,  # 1 try + 3 retries
     initial_delay=2.0,
     max_delay=60.0,
     exp_base=2.0,
     jitter=1.0,
     http_status_codes=[408, 429, 500, 502, 503, 504],
 )
-TIMEOUT_MS = 10 * 60 * 1000
+# Per attempt. Even a 2-hour lecture's outline or notes take well under this; a call
+# that runs longer is stuck, and failing lets Retry try again instead of waiting silently.
+TIMEOUT_MS = 3 * 60 * 1000
+
+# A student is waiting (Ask): fail within about a minute and a half rather than retry for long.
+INTERACTIVE_RETRY = types.HttpRetryOptions(
+    attempts=3,
+    initial_delay=2.0,
+    max_delay=10.0,
+    exp_base=2.0,
+    jitter=1.0,
+    http_status_codes=[408, 429, 500, 502, 503, 504],
+)
+INTERACTIVE_TIMEOUT_MS = 90 * 1000
 
 
 class GeminiClient:
-    def __init__(self, settings: Settings, engine: Engine, client: genai.Client | None = None):
+    def __init__(self, settings: Settings, engine: Engine, client: genai.Client | None = None, *, interactive: bool = False):
         self.model = settings.gemini_model
         self.engine = engine
         if client is not None:
@@ -64,13 +77,16 @@ class GeminiClient:
             key = settings.require_gemini_key()
         except MissingApiKeyError as e:
             raise LLMError(
-                "No Gemini API key is set, so notes can't be generated yet. Get a free key at "
+                "No Gemini API key is set, so notes and Ask can't work yet. Get a free key at "
                 "https://aistudio.google.com/apikey, add GEMINI_API_KEY=<your key> to the .env file "
-                "in the project folder, restart the backend, then press Retry."
+                "in the project folder, restart the backend, then try again."
             ) from e
         self._client = genai.Client(
             api_key=key,
-            http_options=types.HttpOptions(timeout=TIMEOUT_MS, retry_options=RETRY),
+            http_options=types.HttpOptions(
+                timeout=INTERACTIVE_TIMEOUT_MS if interactive else TIMEOUT_MS,
+                retry_options=INTERACTIVE_RETRY if interactive else RETRY,
+            ),
         )
 
     def structured(
@@ -90,18 +106,28 @@ class GeminiClient:
             thinking_config=types.ThinkingConfig(thinking_level=THINKING[effort]),
             max_output_tokens=max_tokens,
         )
-        contents = [
-            types.Content(
-                role="user",
-                parts=[types.Part(text=prompt.context), types.Part(text=prompt.task)],  # shared prefix first
-            )
-        ]
+        parts = [types.Part(text=prompt.context)] if prompt.context else []  # shared prefix first
+        parts += [types.Part.from_bytes(data=img, mime_type="image/jpeg") for img in prompt.images]
+        parts.append(types.Part(text=prompt.task))
+        contents = [types.Content(role="user", parts=parts)]
         started = time.monotonic()
+        log.info(
+            "Gemini %s: request sent to %s (prompt about %d tokens, thinking %s); waiting for the answer...",
+            purpose, self.model, (len(prompt.system) + len(prompt.context) + len(prompt.task)) // 4, effort,
+        )
         try:
             response = self._client.models.generate_content(model=self.model, contents=contents, config=config)
         except errors.APIError as e:
+            log.warning("Gemini %s failed after %.0fs: %s %s", purpose, time.monotonic() - started, e.code, e.message)
             raise _friendly(e) from e
         except Exception as e:  # network/transport errors from the HTTP layer
+            waited = time.monotonic() - started
+            if "timeout" in type(e).__name__.lower():
+                log.warning("Gemini %s: no answer after %.0fs (%s)", purpose, waited, type(e).__name__)
+                raise LLMError(
+                    f"Gemini didn't answer in time (waited {waited / 60:.0f} min over several tries). "
+                    "It may be overloaded: try again in a few minutes."
+                ) from e
             log.exception("Gemini request failed for %s", purpose)
             raise LLMError("Couldn't reach the Gemini API. Check your internet connection, then Retry.") from e
 
@@ -111,9 +137,9 @@ class GeminiClient:
         self._log(response, purpose, lecture_id, time.monotonic() - started, finish or blocked)
 
         if blocked:
-            raise LLMError(f"Gemini declined to write notes for part of this lecture (blocked: {_name(blocked)}).")
+            raise LLMError(f"Gemini declined to answer this request (blocked: {_name(blocked)}).")
         if finish in BLOCKED_FINISH:
-            raise LLMError(f"Gemini declined to write notes for part of this lecture ({_name(finish)}).")
+            raise LLMError(f"Gemini declined to answer this request ({_name(finish)}).")
         if finish == types.FinishReason.MAX_TOKENS:
             raise LLMError("Gemini's answer was cut off because it was too long. Retry, or split the lecture.")
         text = (response.text or "").strip() if candidates else ""
@@ -123,7 +149,7 @@ class GeminiClient:
             return schema.model_validate_json(text)
         except ValidationError as e:
             log.warning("Gemini output failed validation for %s: %s", purpose, e)
-            raise LLMError("Gemini returned notes in an unexpected format. Retry usually fixes this.") from e
+            raise LLMError("Gemini returned an answer in an unexpected format. Trying again usually fixes this.") from e
 
     def _log(self, response: object, purpose: str, lecture_id: str | None, duration_s: float, stop: object) -> None:
         usage = getattr(response, "usage_metadata", None)

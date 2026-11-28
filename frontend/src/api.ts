@@ -10,6 +10,7 @@ export interface Job {
   status: JobStatus;
   progress: number; // 0..1
   error: string | null;
+  started_at: string | null; // ISO 8601, UTC
 }
 
 export interface Lecture {
@@ -71,6 +72,7 @@ export interface TopicNotes {
   quiz: QuizQuestion[];
 }
 export interface Topic {
+  id: number; // for /api/topics/{id}/...
   idx: number;
   title: string;
   one_line: string;
@@ -80,9 +82,68 @@ export interface Topic {
   end_s: number;
   notes: TopicNotes | null;
 }
+export interface Slide {
+  idx: number;
+  start_s: number;
+  end_s: number;
+  line: number; // the transcript line it is shown next to: citations of this line point at the slide
+  title: string;
+  text: string; // empty if it couldn't be read
+  image_url: string;
+}
 export interface Notes {
   lecture_id: string;
   topics: Topic[];
+}
+
+// Ask the lecture (mirrors ChatMessageOut in backend/app/routers/lectures.py).
+export interface AnswerPart {
+  text: string;
+  lines: number[]; // transcript Segment.idx values this part comes from
+}
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  covered: boolean | null; // assistant only: does the lecture answer the question?
+  parts: AnswerPart[]; // assistant only
+  created_at: string;
+}
+export interface AskResult {
+  question: ChatMessage;
+  answer: ChatMessage;
+}
+export const MAX_QUESTION_CHARS = 1000;
+
+// Learn It Your Way (mirrors backend/app/routers/settings.py and topics.py).
+export interface UserSettings {
+  interest: string; // max 40 characters
+  literal: boolean;
+  step_by_step: boolean;
+  dyslexia: boolean;
+  font_size: number; // percent: 100, 115, 130 or 150
+  tts_rate: number; // 0.5..2
+}
+export const MAX_INTEREST_CHARS = 40;
+export interface AdaptStep {
+  text: string;
+  lines: number[];
+}
+export interface AnalogyPair {
+  analogy: string;
+  concept: string;
+}
+export interface Adaptation {
+  topic_id: number;
+  interest: string;
+  literal: boolean;
+  step_by_step: boolean;
+  cached: boolean;
+  created_at: string;
+  steps: AdaptStep[];
+  analogy_map: AnalogyPair[];
+  analogy_limit: string;
+  themed_quiz: QuizQuestion[];
 }
 
 export const ACCEPTED_EXTENSIONS = [
@@ -103,6 +164,7 @@ async function errorFrom(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();
     if (typeof body?.detail === "string") message = body.detail;
+    else if (res.status === 422) message = "The request wasn't accepted. Check what you typed and try again.";
   } catch {
     /* non-JSON error body */
   }
@@ -126,6 +188,31 @@ export const deleteLecture = (id: string) => request<void>(`/api/lectures/${id}`
 export const retryLecture = (id: string) => request<Lecture>(`/api/lectures/${id}/retry`, { method: "POST" });
 export const getTranscript = (id: string) => request<Transcript>(`/api/lectures/${id}/transcript`);
 export const getNotes = (id: string) => request<Notes>(`/api/lectures/${id}/notes`);
+export const getSlides = (id: string) => request<Slide[]>(`/api/lectures/${id}/slides`);
+export const getChat = (id: string) => request<ChatMessage[]>(`/api/lectures/${id}/chat`);
+export const clearChat = (id: string) => request<void>(`/api/lectures/${id}/chat`, { method: "DELETE" });
+export const getSettings = () => request<UserSettings & { updated_at: string }>("/api/settings");
+export const saveSettings = (s: UserSettings) =>
+  request<UserSettings & { updated_at: string }>("/api/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(s),
+  });
+export const adaptTopic = (
+  topicId: number,
+  options: { interest: string; literal: boolean; step_by_step: boolean; regenerate?: boolean },
+) =>
+  request<Adaptation>(`/api/topics/${topicId}/adapt`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+  });
+export const askLecture = (id: string, question: string) =>
+  request<AskResult>(`/api/lectures/${id}/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
 
 /**
  * Upload with progress. Uses XMLHttpRequest because fetch() has no upload-progress events.

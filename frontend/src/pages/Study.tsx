@@ -3,14 +3,16 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { getLecture, retryLecture, type Lecture } from "../api.ts";
 import Timestamp from "../components/Timestamp.tsx";
 import TopicNav from "../components/TopicNav.tsx";
-import { formatDuration } from "../format.ts";
+import { elapsedSince, formatDuration } from "../format.ts";
 import MediaPlayer from "../player/MediaPlayer.tsx";
 import { PlayerProvider, usePlayerControls, usePlayerTime } from "../player/PlayerContext.tsx";
+import AskPanel from "../study/AskPanel.tsx";
 import FlashcardsPanel from "../study/FlashcardsPanel.tsx";
 import GlossaryPanel from "../study/GlossaryPanel.tsx";
 import NotesPanel from "../study/NotesPanel.tsx";
 import { selectTopics } from "../study/notes.ts";
 import QuizPanel from "../study/QuizPanel.tsx";
+import SlidesPanel from "../study/SlidesPanel.tsx";
 import { StudyDataProvider, useLoadStudyData } from "../study/StudyData.tsx";
 import TranscriptPanel from "../study/TranscriptPanel.tsx";
 
@@ -63,8 +65,14 @@ const TABS = [
   { id: "flashcards", label: "Flashcards", byTopic: true },
   { id: "quiz", label: "Quiz", byTopic: true },
   { id: "glossary", label: "Glossary", byTopic: false },
+  { id: "slides", label: "Slides", byTopic: false },
+  { id: "ask", label: "Ask", byTopic: false },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+type Tab = (typeof TABS)[number];
+
+/** Slides only exist for videos. */
+const tabsFor = (lecture: Lecture): readonly Tab[] => TABS.filter((t) => t.id !== "slides" || lecture.kind === "video");
 
 function StudyView({ lecture, onRetried }: { lecture: Lecture; onRetried: () => void }) {
   const data = useLoadStudyData(lecture);
@@ -72,8 +80,9 @@ function StudyView({ lecture, onRetried }: { lecture: Lecture; onRetried: () => 
   const hasTopics = (data.topics?.length ?? 0) > 0;
 
   // Tab and topic live in the URL, so reloading or sharing the link keeps the view.
+  const tabs = tabsFor(lecture);
   const tabParam = params.get("tab");
-  const tab: TabId = TABS.some((t) => t.id === tabParam) ? (tabParam as TabId) : hasTopics ? "notes" : "transcript";
+  const tab: TabId = tabs.some((t) => t.id === tabParam) ? (tabParam as TabId) : hasTopics ? "notes" : "transcript";
   const topicParam = params.get("topic");
   const selected = topicParam !== null && data.topics?.some((t) => String(t.idx) === topicParam) ? Number(topicParam) : null;
 
@@ -92,6 +101,11 @@ function StudyView({ lecture, onRetried }: { lecture: Lecture; onRetried: () => 
 
   const shown = data.topics ? selectTopics(data.topics, selected) : [];
   const tabMeta = TABS.find((t) => t.id === tab)!;
+
+  // Once opened, Ask stays mounted (hidden on other tabs), so an answer that's
+  // still coming isn't lost when the student switches tabs to check something.
+  const [askOpened, setAskOpened] = useState(tab === "ask");
+  if (tab === "ask" && !askOpened) setAskOpened(true);
 
   return (
     <StudyDataProvider value={data}>
@@ -119,23 +133,30 @@ function StudyView({ lecture, onRetried }: { lecture: Lecture; onRetried: () => 
         </div>
 
         <div className="min-w-0">
-          <TabBar tab={tab} onChange={(id) => update({ tab: id })} />
+          <TabBar tabs={tabs} tab={tab} onChange={(id) => update({ tab: id })} />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-3">
             {tabMeta.byTopic && hasTopics && (
               <TopicNav topics={data.topics!} selected={selected} onSelect={(idx) => update({ topic: idx === null ? null : String(idx) })} />
             )}
-            {tab === "transcript" ? (
+            {tab === "ask" ? null : tab === "transcript" ? (
               <TranscriptPanel lecture={lecture} />
+            ) : tab === "slides" ? (
+              <SlidesPanel lecture={lecture} />
             ) : !hasTopics ? (
               <NoNotesYet lecture={lecture} />
             ) : tab === "notes" ? (
-              <NotesPanel topics={shown} allTopics={data.topics!} status={lecture.status} />
+              <NotesPanel topics={shown} allTopics={data.topics!} status={lecture.status} lang={lecture.language ?? undefined} />
             ) : tab === "flashcards" ? (
               <FlashcardsPanel key={`cards-${selected}`} topics={shown} />
             ) : tab === "quiz" ? (
               <QuizPanel key={`quiz-${selected}`} topics={shown} />
             ) : (
               <GlossaryPanel topics={data.topics!} />
+            )}
+            {askOpened && (
+              <div hidden={tab !== "ask"}>
+                <AskPanel lecture={lecture} />
+              </div>
             )}
           </div>
         </div>
@@ -146,19 +167,32 @@ function StudyView({ lecture, onRetried }: { lecture: Lecture; onRetried: () => 
 }
 
 /** Accessible tabs: arrow keys move between them (WAI-ARIA tabs pattern). */
-function TabBar({ tab, onChange }: { tab: TabId; onChange: (id: TabId) => void }) {
+function TabBar({ tabs, tab, onChange }: { tabs: readonly Tab[]; tab: TabId; onChange: (id: TabId) => void }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  // On phones the tabs scroll sideways: keep the selected one visible (sideways only, never the page).
+  useEffect(() => {
+    const list = listRef.current;
+    const el = refs.current[tab];
+    if (!list || !el) return;
+    const l = list.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.left < l.left) list.scrollLeft -= l.left - r.left + 16;
+    else if (r.right > l.right) list.scrollLeft += r.right - l.right + 16;
+  }, [tab]);
   const onKeyDown = (e: KeyboardEvent) => {
-    const i = TABS.findIndex((t) => t.id === tab);
-    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+    // Move from the focused tab (not the selected one, which can lag a render behind a click).
+    const focused = tabs.findIndex((t) => refs.current[t.id] === e.target);
+    const i = focused !== -1 ? focused : tabs.findIndex((t) => t.id === tab);
+    const next = e.key === "ArrowRight" ? (i + 1) % tabs.length : e.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
     if (next === -1) return;
     e.preventDefault();
-    onChange(TABS[next].id);
-    refs.current[TABS[next].id]?.focus();
+    onChange(tabs[next].id);
+    refs.current[tabs[next].id]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Study views" onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-neutral-200">
-      {TABS.map((t) => (
+    <div ref={listRef} role="tablist" aria-label="Study views" onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-neutral-200">
+      {tabs.map((t) => (
         <button
           key={t.id}
           ref={(el) => {
@@ -226,6 +260,7 @@ function StatusBar({ lecture, onRetried }: { lecture: Lecture; onRetried: () => 
   return (
     <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
       {running.label}… {Math.round(running.progress * 100)}%
+      {running.status === "running" && elapsedSince(running.started_at) && ` · ${elapsedSince(running.started_at)}`}
       {["outline", "notes"].includes(running.stage) && " · the transcript is ready to use while your notes are written."}
     </p>
   );

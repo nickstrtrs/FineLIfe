@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # Transcription
     whisper_model: str = "mlx-community/whisper-large-v3-turbo"
 
+    # Slides (videos only): find slide changes and read each slide with the AI model's vision.
+    slides_enabled: bool = True  # SLIDES_ENABLED=false skips the stage
+    max_slides: int = 60  # per lecture; keeps a long video within free-tier limits
+
     @property
     def lectures_dir(self) -> Path:
         return self.data_dir / "lectures"

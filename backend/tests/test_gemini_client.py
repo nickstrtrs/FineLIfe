@@ -150,3 +150,34 @@ def test_google_api_key_alias(tmp_path, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("GOOGLE_API_KEY", "from-google-var")
     assert Settings(_env_file=None, data_dir=tmp_path).gemini_api_key == "from-google-var"
+
+
+def test_interactive_calls_fail_fast(settings, engine, monkeypatch):
+    """Ask (a student is waiting) gets a short timeout and few retries; the pipeline stays patient."""
+    from app.llm import gemini
+
+    made = []
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kw: made.append(kw["http_options"]) or object())
+    g = Settings(_env_file=None, data_dir=settings.data_dir, gemini_api_key="g-key")
+    get_llm(g, engine)
+    get_llm(g, engine, interactive=True)
+    background, interactive = made
+    assert (background.timeout, background.retry_options.attempts) == (3 * 60 * 1000, 4)
+    assert (interactive.timeout, interactive.retry_options.attempts) == (90_000, 3)
+    assert interactive.retry_options.http_status_codes == background.retry_options.http_status_codes
+
+
+def test_timeout_is_a_clear_error(settings, engine):
+    class ReadTimeout(Exception):  # the HTTP layer's timeout exception, by name
+        pass
+
+    with pytest.raises(LLMError, match="didn't answer in time"):
+        make(settings, engine, FakeGenAI(error=ReadTimeout("timed out"))).structured(PROMPT, Answer, purpose="t", lecture_id=None)
+
+
+def test_images_are_sent_between_context_and_task(settings, engine):
+    fake = FakeGenAI(response())
+    make(settings, engine, fake).structured(Prompt("sys", "", "read these", images=(b"\xff\xd8one", b"\xff\xd8two")), Answer, purpose="slides:0", lecture_id=None)
+    parts = fake.calls[0]["contents"][0].parts
+    assert [p.text for p in parts] == [None, None, "read these"]  # no empty context part
+    assert [(p.inline_data.mime_type, p.inline_data.data) for p in parts[:2]] == [("image/jpeg", b"\xff\xd8one"), ("image/jpeg", b"\xff\xd8two")]

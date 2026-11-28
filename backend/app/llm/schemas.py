@@ -51,3 +51,47 @@ class TopicNotes(BaseModel):
     glossary: list[GlossaryTerm]
     flashcards: list[Flashcard]
     quiz: list[QuizQuestion]
+
+
+# ---------- Ask the lecture ----------
+
+class AnswerPart(BaseModel):
+    text: str = Field(description="One or two sentences of the answer")
+    lines: list[int] = Field(description="1-3 transcript line numbers this part comes from; empty only for a sentence saying what the lecture does not cover")
+
+
+class Answer(BaseModel):
+    covered: bool = Field(description="True only if the transcript answers the question")
+    parts: list[AnswerPart]
+
+
+# ---------- Learn It Your Way: one topic re-explained through an interest ----------
+
+class AdaptStep(BaseModel):
+    text: str = Field(description="One idea in 1-3 sentences; names the lecture's real term")
+    lines: list[int] = Field(description="1-3 transcript line numbers where the lecturer says what this step explains")
+
+
+class AnalogyPair(BaseModel):
+    analogy: str = Field(description="The thing from the student's interest, e.g. 'a train carriage'")
+    concept: str = Field(description="The lecture's concept it stands for, e.g. 'a data packet'")
+
+
+class AdaptedTopic(BaseModel):
+    steps: list[AdaptStep]
+    analogy_map: list[AnalogyPair]
+    analogy_limit: str = Field(description="One sentence: where the analogy stops matching the real concept")
+    themed_quiz: list[QuizQuestion]
+
+
+# ---------- slides: what a batch of video frames shows ----------
+
+class SlideReading(BaseModel):
+    image: int = Field(description="The image's number, 1 to N, in the order given")
+    is_slide: bool = Field(description="True if it shows a slide, board, document or screen with readable teaching content")
+    title: str = Field(description="The slide's title, or a 2-6 word summary; empty if not a slide")
+    text: str = Field(description="All readable text in reading order, one line per bullet; charts and pictures described in [brackets]; empty if not a slide")
+
+
+class SlideBatch(BaseModel):
+    slides: list[SlideReading]

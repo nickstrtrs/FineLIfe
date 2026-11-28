@@ -4,7 +4,7 @@ import { deckCards, deckReducer, glossaryEntries, newDeck, quizItems, quizScore,
 
 const notes = (over: Partial<TopicNotes> = {}): TopicNotes => ({ summary: "", key_points: [], glossary: [], flashcards: [], quiz: [], ...over });
 const topic = (idx: number, start_s: number, n: TopicNotes | null = notes()): Topic => ({
-  idx, title: `T${idx}`, one_line: "", start_seg: idx * 10, end_seg: idx * 10 + 9, start_s, end_s: start_s + 60, notes: n,
+  id: idx + 100, idx, title: `T${idx}`, one_line: "", start_seg: idx * 10, end_seg: idx * 10 + 9, start_s, end_s: start_s + 60, notes: n,
 });
 
 describe("topics", () => {

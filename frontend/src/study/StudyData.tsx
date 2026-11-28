@@ -1,15 +1,16 @@
 // The lecture's transcript and notes, shared by every Study tab.
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { getNotes, getTranscript, type Lecture, type Segment, type Topic } from "../api.ts";
+import { getNotes, getSlides, getTranscript, type Lecture, type Segment, type Slide, type Topic } from "../api.ts";
 
 export interface StudyData {
   segments: Segment[] | null; // null until transcribed and loaded
   topics: Topic[] | null; // null until outlined and loaded; a topic's `notes` is null until written
+  slides: Slide[] | null; // null until the slides stage is done (always [] for audio)
   error: string | null;
 }
 
-const StudyDataContext = createContext<StudyData>({ segments: null, topics: null, error: null });
+const StudyDataContext = createContext<StudyData>({ segments: null, topics: null, slides: null, error: null });
 
 const jobDone = (lecture: Lecture, stage: string) => lecture.jobs.some((j) => j.stage === stage && j.status === "done");
 
@@ -17,7 +18,9 @@ const jobDone = (lecture: Lecture, stage: string) => lecture.jobs.some((j) => j.
 export function useLoadStudyData(lecture: Lecture): StudyData {
   const [segments, setSegments] = useState<Segment[] | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [slides, setSlides] = useState<Slide[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const slidesRead = jobDone(lecture, "slides");
 
   const transcribed = jobDone(lecture, "transcribe");
   const outlined = jobDone(lecture, "outline");
@@ -49,7 +52,19 @@ export function useLoadStudyData(lecture: Lecture): StudyData {
     };
   }, [lecture.id, outlined, notesVersion]);
 
-  return { segments, topics, error };
+  useEffect(() => {
+    if (!slidesRead) return;
+    let cancelled = false;
+    getSlides(lecture.id).then(
+      (s) => !cancelled && setSlides(s),
+      (e: Error) => !cancelled && setError(e.message),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [lecture.id, slidesRead]);
+
+  return { segments, topics, slides, error };
 }
 
 export function StudyDataProvider({ value, children }: { value: StudyData; children: ReactNode }) {

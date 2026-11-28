@@ -197,6 +197,38 @@ def extract_audio(src: Path, dest: Path, duration_s: float, on_progress: Progres
     return dest
 
 
+def sample_gray_frames(src: Path, dest: Path, duration_s: float, width: int, height: int, fps: float,
+                       on_progress: ProgressFn | None = None) -> Path:
+    """Tiny grayscale frames, `fps` per second, as raw bytes (width*height per frame).
+    Used to spot slide changes cheaply; the frames are never shown."""
+    tmp = _atomic_output(dest)
+    try:
+        run_ffmpeg(
+            ["-i", str(src), "-an", "-sn", "-vf", f"fps={fps},scale={width}:{height}:flags=area,format=gray",
+             "-f", "rawvideo", str(tmp)],
+            duration_s, on_progress,
+        )
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return dest
+
+
+def grab_frame(src: Path, at_s: float, dest: Path, max_width: int = 1280) -> Path:
+    """One full-colour frame as JPEG (seeking first, so this is fast)."""
+    tmp = _atomic_output(dest)
+    try:
+        run_ffmpeg(
+            ["-ss", f"{max(0.0, at_s):.3f}", "-i", str(src), "-frames:v", "1", "-an",
+             "-vf", f"scale='min({max_width},iw)':-2", "-q:v", "3", str(tmp)],
+            duration_s=0,
+        )
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return dest
+
+
 def make_playable(src: Path, out_dir: Path, info: ProbeResult, on_progress: ProgressFn | None = None) -> Path:
     """Write a browser-friendly copy: MP4 (H.264 + AAC) for video, M4A (AAC) for audio.
 

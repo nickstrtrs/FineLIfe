@@ -8,7 +8,7 @@ import {
   type Lecture,
   type LectureStatus,
 } from "../api.ts";
-import { formatBytes, formatDate, formatDuration } from "../format.ts";
+import { elapsedSince, formatBytes, formatDate, formatDuration } from "../format.ts";
 
 const POLL_MS = 2000;
 
@@ -120,7 +120,7 @@ function LectureCard({ lecture, onChanged }: { lecture: Lecture; onChanged: () =
     <li className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-medium" title={lecture.title}>
+          <h2 className="text-lg font-medium break-words">
             <Link to={`/lectures/${lecture.id}`} className="hover:underline">
               {lecture.title}
             </Link>
@@ -187,13 +187,18 @@ function StageList({ jobs }: { jobs: Job[] }) {
               <span className={job.status === "pending" ? "text-neutral-400" : job.status === "failed" ? "text-red-700" : ""}>
                 {job.label}
               </span>
-              {job.status === "running" && <span className="ml-auto tabular-nums text-neutral-500">{pct}%</span>}
+              {job.status === "running" && (
+                <span className="ml-auto tabular-nums text-neutral-500">
+                  {pct}%{elapsedSince(job.started_at) && ` · ${elapsedSince(job.started_at)}`}
+                </span>
+              )}
             </div>
             {job.status === "running" && (
               <div className="ml-6 mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-200">
                 <div className="h-full bg-amber-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
               </div>
             )}
+            {job.status === "done" && job.error && <p className="ml-6 mt-1 text-xs text-amber-900">{job.error}</p>}
             {firstWhisperRun && (
               <p className="ml-6 mt-1 text-xs text-neutral-500">
                 Starting… the first lecture also downloads the speech model (about 1.6 GB).

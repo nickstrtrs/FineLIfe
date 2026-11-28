@@ -108,8 +108,19 @@ def repair_notes(notes: TopicNotes, start: int, end: int) -> TopicNotes:
         if (line := _fit(f.line, start, end)) is not None and _clean(f.front) and _clean(f.back)
     ]
 
+    return TopicNotes(
+        summary=_clean(notes.summary),
+        key_points=key_points[:MAX_KEY_POINTS],
+        glossary=glossary[:MAX_GLOSSARY],
+        flashcards=flashcards[:MAX_FLASHCARDS],
+        quiz=repair_quiz(notes.quiz, start, end)[:MAX_QUIZ],
+    )
+
+
+def repair_quiz(questions: list[QuizQuestion], start: int, end: int) -> list[QuizQuestion]:
+    """Keep questions with exactly 4 distinct options, a valid answer and a line in the topic."""
     quiz: list[QuizQuestion] = []
-    for q in notes.quiz:
+    for q in questions:
         options = [_clean(o) for o in q.options]
         line = _fit(q.line, start, end)
         if (
@@ -123,14 +134,16 @@ def repair_notes(notes: TopicNotes, start: int, end: int) -> TopicNotes:
             continue
         quiz.append(QuizQuestion(question=_clean(q.question), options=options, correct_index=q.correct_index,
                                  explanation=_clean(q.explanation), line=line))
+    return quiz
 
-    return TopicNotes(
-        summary=_clean(notes.summary),
-        key_points=key_points[:MAX_KEY_POINTS],
-        glossary=glossary[:MAX_GLOSSARY],
-        flashcards=flashcards[:MAX_FLASHCARDS],
-        quiz=quiz[:MAX_QUIZ],
-    )
+
+def fit_lines(lines: list[int], start: int, end: int, limit: int = 3) -> list[int]:
+    """Line references clamped into the topic (see LINE_TOLERANCE), de-duplicated, sorted."""
+    return sorted({x for x in (_fit(n, start, end) for n in lines) if x is not None})[:limit]
+
+
+def clean_text(text: str) -> str:
+    return _clean(text)
 
 
 def dedupe_glossary(per_topic: list[TopicNotes]) -> list[TopicNotes]:

@@ -25,7 +25,7 @@ def test_upload_video(client, settings, video):
     assert body["title"] == "Week 3 TCP"  # from the filename
     assert body["kind"] == "video"
     assert body["status"] in ("processing", "ready")
-    assert [j["stage"] for j in body["jobs"]] == ["probe", "extract_audio", "transcribe", "outline", "notes"]
+    assert [j["stage"] for j in body["jobs"]] == ["probe", "extract_audio", "transcribe", "slides", "outline", "notes"]
     assert body["jobs"][0]["label"] == "Preparing media"
     assert body["duration_s"] == pytest.approx(3, abs=0.2)
     assert body["size_bytes"] == video.stat().st_size
@@ -109,7 +109,7 @@ def test_failed_transcription_then_retry(client, fake_transcriber, video):
     assert failed["status"] == "failed"
     assert failed["stage"] == "transcribe"
     assert failed["error"] == "Whisper fell over"
-    assert [j["status"] for j in failed["jobs"]] == ["done", "done", "failed", "pending", "pending"]
+    assert [j["status"] for j in failed["jobs"]] == ["done", "done", "failed", "pending", "pending", "pending"]
 
     fake_transcriber.error = None
     r = client.post(f"/api/lectures/{lec['id']}/retry")
@@ -165,8 +165,9 @@ def test_delete_removes_row_and_files(client, settings, video):
 def test_pipeline_produces_notes(client, fake_llm, video):
     lec = upload(client, video).json()
     assert wait_for_status(client, lec["id"])["status"] == "ready"
-    assert fake_llm.calls[0] == "outline"  # writes the cache the notes calls then read
-    assert sorted(fake_llm.calls[1:]) == ["notes:0", "notes:1"]  # parallel: any order
+    calls = [c for c in fake_llm.calls if not c.startswith("slides")]  # slide reading comes first, for videos
+    assert calls[0] == "outline"  # writes the cache the notes calls then read
+    assert sorted(calls[1:]) == ["notes:0", "notes:1"]  # parallel: any order
 
     n = client.get(f"/api/lectures/{lec['id']}/notes").json()
     assert [(t["start_seg"], t["end_seg"]) for t in n["topics"]] == [(0, 0), (1, 1)]
@@ -212,3 +213,9 @@ def test_usage_endpoint(client, video):
     wait_for_status(client, lec["id"])
     u = client.get(f"/api/lectures/{lec['id']}/usage").json()
     assert u == {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cost_usd": 0.0}
+
+
+def test_jobs_report_start_time_in_utc(client, video):
+    body = wait_for_status(client, upload(client, video).json()["id"])
+    started = [j["started_at"] for j in body["jobs"]]
+    assert all(s is not None and (s.endswith("Z") or s.endswith("+00:00")) for s in started), started

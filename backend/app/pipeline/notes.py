@@ -15,11 +15,13 @@ from app.llm import client as llm
 from app.llm import prompts
 from app.llm.schemas import TopicNotes
 from app.models import Lecture, Topic
-from app.pipeline.outline import lecture_prompt_parts, load_transcript
+from app.pipeline.outline import load_transcript, stage_prompt_parts
 from app.pipeline.validate import dedupe_glossary, repair_notes
 
 log = logging.getLogger(__name__)
 
+
+NOTES_MAX_TOKENS = 16_000  # one topic's notes, thinking included; see OUTLINE_MAX_TOKENS
 
 
 def notes_for_lecture(ctx: StageContext) -> None:
@@ -39,7 +41,7 @@ def notes_for_lecture(ctx: StageContext) -> None:
             client = llm.get_llm(ctx.settings, ctx.engine)
         except llm.LLMError as e:
             raise StageError(str(e)) from e
-        system, context = lecture_prompt_parts(segs)
+        system, context = stage_prompt_parts(ctx, segs)
         failures: list[tuple[Topic, str]] = []
 
         def generate(topic: Topic) -> TopicNotes:
@@ -52,7 +54,7 @@ def notes_for_lecture(ctx: StageContext) -> None:
                 start=topic.start_seg,
                 end=topic.end_seg,
             )
-            raw = client.structured(llm.Prompt(system, context, task), TopicNotes, purpose=f"notes:{topic.idx}", lecture_id=lec.id)
+            raw = client.structured(llm.Prompt(system, context, task), TopicNotes, purpose=f"notes:{topic.idx}", lecture_id=lec.id, max_tokens=NOTES_MAX_TOKENS)
             return repair_notes(raw, topic.start_seg, topic.end_seg)
 
         pool = ThreadPoolExecutor(max_workers=ctx.settings.parallel_calls, thread_name_prefix="notes")

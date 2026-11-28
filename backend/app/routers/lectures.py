@@ -1,21 +1,22 @@
-"""Lecture routes: upload, list, get, delete, retry, media (HTTP Range), transcript, notes, usage."""
+"""Lecture routes: upload, list, get, delete, retry, media (HTTP Range), transcript, notes, usage, Ask."""
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
+from app import ask as ask_lecture
 from app import storage
 from app.config import Settings, get_settings
-from app.db import get_session
+from app.db import get_engine, get_session
 from app.jobs import Worker
 from app.media import MediaError, probe
-from app.llm.schemas import TopicNotes
-from app.models import Job, JobStatus, Lecture, LectureStatus, LlmCall, MediaKind, Segment, Topic, new_id
+from app.llm.schemas import AnswerPart, TopicNotes
+from app.models import ChatMessage, ChatRole, Job, Slide, JobStatus, Lecture, LectureStatus, LlmCall, MediaKind, Segment, Topic, new_id
 from app.pipeline import PIPELINE
 
 router = APIRouter(prefix="/api/lectures", tags=["lectures"])
@@ -43,6 +44,12 @@ class JobOut(BaseModel):
     status: JobStatus
     progress: float
     error: str | None
+    started_at: datetime | None  # UTC; the UI shows how long a running stage has taken
+
+
+def _utc(dt: datetime | None) -> datetime | None:
+    """SQLite drops the timezone; stored times are UTC."""
+    return dt.replace(tzinfo=UTC) if dt is not None and dt.tzinfo is None else dt
 
 
 class LectureOut(BaseModel):
@@ -67,7 +74,10 @@ class LectureOut(BaseModel):
             **lec.model_dump(exclude={"media_path"}),
             media_url=f"/api/lectures/{lec.id}/media",
             jobs=[
-                JobOut(stage=j.stage, label=STAGE_LABEL.get(j.stage, j.stage), status=j.status, progress=j.progress, error=j.error)
+                JobOut(
+                    stage=j.stage, label=STAGE_LABEL.get(j.stage, j.stage), status=j.status,
+                    progress=j.progress, error=j.error, started_at=_utc(j.started_at),
+                )
                 for j in ordered
             ],
         )
@@ -87,6 +97,7 @@ class TranscriptOut(BaseModel):
 
 
 class TopicOut(BaseModel):
+    id: int  # for /api/topics/{id}/... routes
     idx: int
     title: str
     one_line: str
@@ -109,6 +120,39 @@ class UsageOut(BaseModel):
     cache_read_tokens: int
     cache_write_tokens: int
     cost_usd: float
+
+
+class SlideOut(BaseModel):
+    idx: int
+    start_s: float
+    end_s: float
+    line: int  # the transcript line it is shown next to (what citations point at)
+    title: str
+    text: str
+    image_url: str
+
+
+class AskIn(BaseModel):
+    question: str = Field(max_length=ask_lecture.MAX_QUESTION_CHARS + 100)  # trimmed and checked again in ask.py
+
+
+class ChatMessageOut(BaseModel):
+    id: int
+    role: ChatRole
+    text: str
+    covered: bool | None  # assistant only
+    parts: list[AnswerPart]  # assistant only: the answer with cited transcript lines
+    created_at: datetime
+
+    @classmethod
+    def of(cls, m: ChatMessage) -> "ChatMessageOut":
+        assert m.id is not None
+        return cls(id=m.id, role=m.role, text=m.text, covered=m.covered, parts=ask_lecture.parts_of(m), created_at=m.created_at)
+
+
+class AskOut(BaseModel):
+    question: ChatMessageOut
+    answer: ChatMessageOut
 
 
 # ---------- helpers ----------
@@ -264,6 +308,7 @@ def lecture_notes(lecture_id: str, session: Session = Depends(get_session)) -> N
         lecture_id=lecture_id,
         topics=[
             TopicOut(
+                id=t.id,
                 idx=t.idx,
                 title=t.title,
                 one_line=t.one_line,
@@ -292,3 +337,61 @@ def lecture_usage(lecture_id: str, session: Session = Depends(get_session)) -> U
         cache_write_tokens=sum(r.cache_write_tokens for r in rows),
         cost_usd=round(sum(r.cost_usd for r in rows), 4),
     )
+
+
+# ---------- slides ----------
+
+@router.get("/{lecture_id}/slides")
+def lecture_slides(lecture_id: str, session: Session = Depends(get_session)) -> list[SlideOut]:
+    _get_or_404(session, lecture_id)
+    rows = session.exec(select(Slide).where(Slide.lecture_id == lecture_id).order_by(col(Slide.idx))).all()
+    return [
+        SlideOut(idx=r.idx, start_s=r.start_s, end_s=r.end_s, line=r.line, title=r.title, text=r.text,
+                 image_url=f"/api/lectures/{lecture_id}/slides/{r.idx}/image")
+        for r in rows
+    ]
+
+
+@router.get("/{lecture_id}/slides/{idx}/image")
+def slide_image(
+    lecture_id: str,
+    idx: int,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> FileResponse:
+    row = session.exec(select(Slide).where(Slide.lecture_id == lecture_id, Slide.idx == idx)).first()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Slide not found")
+    folder = (settings.lectures_dir / lecture_id / "slides").resolve()
+    path = (folder / row.image).resolve()
+    if not path.is_relative_to(folder) or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Slide image missing")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ---------- Ask the lecture ----------
+
+@router.get("/{lecture_id}/chat")
+def lecture_chat(lecture_id: str, session: Session = Depends(get_session)) -> list[ChatMessageOut]:
+    _get_or_404(session, lecture_id)
+    return [ChatMessageOut.of(m) for m in ask_lecture.chat_history(session, lecture_id)]
+
+
+@router.post("/{lecture_id}/ask")
+def ask_question(body: AskIn, lecture_id: str, settings: Settings = Depends(get_settings)) -> AskOut:
+    """Answer a question from the transcript. Takes a few seconds (one AI call);
+    the whole answer is returned at once. Both turns are saved to the chat."""
+    try:
+        exchange = ask_lecture.ask(settings, get_engine(), lecture_id, body.question)
+    except ask_lecture.AskError as e:
+        raise HTTPException(e.status, str(e)) from e
+    return AskOut(question=ChatMessageOut.of(exchange.question), answer=ChatMessageOut.of(exchange.answer))
+
+
+@router.delete("/{lecture_id}/chat", status_code=status.HTTP_204_NO_CONTENT)
+def clear_chat(lecture_id: str, session: Session = Depends(get_session)) -> Response:
+    _get_or_404(session, lecture_id)
+    for m in session.exec(select(ChatMessage).where(ChatMessage.lecture_id == lecture_id)):
+        session.delete(m)
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

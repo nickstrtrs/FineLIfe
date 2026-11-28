@@ -96,7 +96,8 @@ Content comes only from the lecture. Validation in code: indexes must fall insid
 POST /api/lectures (upload)   GET /api/lectures   GET|DELETE /api/lectures/{id}
 POST /api/lectures/{id}/retry   GET /api/lectures/{id}/media (HTTP Range)
 GET /api/lectures/{id}/transcript   GET /api/lectures/{id}/notes
-POST /api/lectures/{id}/ask (SSE)   POST /api/topics/{id}/adapt   GET|PUT /api/settings
+POST /api/lectures/{id}/ask   GET|DELETE /api/lectures/{id}/chat
+POST /api/topics/{id}/adapt   GET|PUT /api/settings
 ```
 **Pages:**
 - **Library**

@@ -14,6 +14,7 @@ Claude calls:
 - logs token usage and cost to the `LlmCall` table.
 """
 
+import base64
 import logging
 import time
 from dataclasses import dataclass
@@ -51,8 +52,9 @@ class LLMError(Exception):
 @dataclass(frozen=True)
 class Prompt:
     system: str  # shared rules; identical across a lecture's calls
-    context: str  # the transcript; identical across a lecture's calls (cached)
+    context: str  # the transcript; identical across a lecture's calls (cached). May be empty.
     task: str  # what this call should do; varies
+    images: tuple[bytes, ...] = ()  # JPEG images, sent before the task (slides)
 
 
 class LLM(Protocol):
@@ -76,15 +78,21 @@ def cost_usd(model: str, input_tokens: int, output_tokens: int, cache_read: int,
 
 
 class ClaudeClient:
-    def __init__(self, settings: Settings, engine: Engine, client: anthropic.Anthropic | None = None):
+    def __init__(
+        self, settings: Settings, engine: Engine, client: anthropic.Anthropic | None = None, *, interactive: bool = False
+    ):
         self.model = settings.claude_model
         self.engine = engine
         try:
-            self._client = client or anthropic.Anthropic(api_key=settings.require_api_key(), max_retries=3)
+            self._client = client or anthropic.Anthropic(
+                api_key=settings.require_api_key(),
+                max_retries=1 if interactive else 3,
+                timeout=90.0 if interactive else 600.0,
+            )
         except MissingApiKeyError as e:
             raise LLMError(
-                "No Anthropic API key is set, so notes can't be generated yet. Add ANTHROPIC_API_KEY to the "
-                ".env file in the project folder, restart the backend, then press Retry."
+                "No Anthropic API key is set, so notes and Ask can't work yet. Add ANTHROPIC_API_KEY to the "
+                ".env file in the project folder, restart the backend, then try again."
             ) from e
 
     def structured(
@@ -103,15 +111,7 @@ class ClaudeClient:
                 model=self.model,
                 max_tokens=max_tokens,
                 system=[{"type": "text", "text": prompt.system}],
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt.context, "cache_control": {"type": "ephemeral"}},
-                            {"type": "text", "text": prompt.task},
-                        ],
-                    }
-                ],
+                messages=[{"role": "user", "content": _claude_content(prompt)}],
                 output_format=schema,
                 output_config={"effort": effort},
                 betas=[FALLBACK_BETA],
@@ -127,7 +127,7 @@ class ClaudeClient:
         self._log(message, purpose, lecture_id, time.monotonic() - started)
 
         if message.stop_reason == "refusal":
-            raise LLMError("Claude declined to write notes for part of this lecture.")
+            raise LLMError("Claude declined to answer this request.")
         if message.stop_reason == "max_tokens":
             raise LLMError("Claude's answer was cut off because it was too long. Retry, or split the lecture.")
         parsed = message.parsed_output
@@ -151,6 +151,18 @@ class ClaudeClient:
             stop_reason=getattr(message, "stop_reason", None),
             request_id=getattr(message, "_request_id", None),
         )
+
+
+def _claude_content(prompt: Prompt) -> list[dict]:
+    content: list[dict] = []
+    if prompt.context:
+        content.append({"type": "text", "text": prompt.context, "cache_control": {"type": "ephemeral"}})
+    content += [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(img).decode()}}
+        for img in prompt.images
+    ]
+    content.append({"type": "text", "text": prompt.task})
+    return content
 
 
 def record_usage(
@@ -209,11 +221,14 @@ def _friendly(e: anthropic.APIError) -> LLMError:
     return LLMError(f"Claude API error: {e}")
 
 
-def get_llm(settings: Settings, engine: Engine) -> LLM:
+def get_llm(settings: Settings, engine: Engine, *, interactive: bool = False) -> LLM:
+    """`interactive=True` for calls a student is waiting on (Ask): a short timeout and
+    few retries, so a slow or rate-limited API fails within about a minute instead
+    of leaving the request hanging. Background pipeline calls keep the patient settings."""
     if settings.llm_provider == "claude":
-        return ClaudeClient(settings, engine)
+        return ClaudeClient(settings, engine, interactive=interactive)
     from app.llm.gemini import GeminiClient  # imported lazily: only needed for Gemini
 
-    return GeminiClient(settings, engine)
+    return GeminiClient(settings, engine, interactive=interactive)
 
 _real_get_llm = get_llm  # tests swap get_llm for a fake; this keeps the real one reachable

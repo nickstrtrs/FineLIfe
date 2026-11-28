@@ -39,6 +39,7 @@ class StageContext:
     settings: Settings
     engine: Engine
     _report: Callable[[float], None]
+    job_id: int | None = None
 
     @property
     def dir(self) -> Path:
@@ -50,6 +51,17 @@ class StageContext:
     def report(self, fraction: float) -> None:
         """Record progress (0..1). Also the cancellation point: raises `Cancelled`."""
         self._report(fraction)
+
+    def warn(self, message: str) -> None:
+        """Finish normally but show `message` on the stage (for optional stages that partly failed)."""
+        if self.job_id is None:
+            return
+        with self.session() as s:
+            job = s.get(Job, self.job_id)
+            if job is not None:
+                job.error = message[:500]
+                s.add(job)
+                s.commit()
 
 
 @dataclass(frozen=True)
@@ -156,7 +168,7 @@ class Worker:
                     return
                 if job_id == -1:  # stage already done
                     continue
-                ctx = StageContext(lecture_id, self.settings, self.engine, self._reporter(lecture_id, job_id))
+                ctx = StageContext(lecture_id, self.settings, self.engine, self._reporter(lecture_id, job_id), job_id)
                 try:
                     stage.run(ctx)
                     if self._is_cancelled(lecture_id):

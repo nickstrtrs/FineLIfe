@@ -1,7 +1,7 @@
 """Database tables.
 
 Tables are added in the phase that first needs them (SPEC.md §4):
-Phase 1 `Lecture`, `Job`; Phase 2 `Segment`; Phase 4 `Topic`, `LlmCall`.
+Phase 1 `Lecture`, `Job`; Phase 2 `Segment`; Phase 4 `Topic`, `LlmCall`; Phase 6 `ChatMessage`; Phase 7 `UserSettings`, `Adaptation`; Phase 8 `Slide`.
 """
 
 from datetime import UTC, datetime
@@ -79,6 +79,50 @@ class Topic(SQLModel, table=True):
     notes_json: str | None = None  # TopicNotes as JSON
 
 
+class ChatRole(StrEnum):
+    user = "user"
+    assistant = "assistant"
+
+
+class ChatMessage(SQLModel, table=True):
+    """One turn of "Ask the lecture". Assistant turns keep their answer as parts
+    with cited transcript lines (`citations_json` = [{"text", "lines"}, ...])."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    role: ChatRole
+    text: str  # the question, or the whole answer as plain text
+    citations_json: str = "[]"
+    covered: bool | None = None  # assistant only: does the lecture answer the question?
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class UserSettings(SQLModel, table=True):
+    """Learn It Your Way preferences. One row (id 1): FineLife is a single-user app."""
+
+    id: int = Field(default=1, primary_key=True)
+    interest: str = ""  # e.g. "trains"; max 40 characters, used only as an analogy theme
+    literal: bool = True  # no idioms or figures of speech
+    step_by_step: bool = True  # small numbered steps, shown one at a time
+    dyslexia: bool = False  # dyslexia-friendly layout across the whole app
+    font_size: int = 100  # percent of the browser's default text size
+    tts_rate: float = 1.0  # read-aloud speed
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Adaptation(SQLModel, table=True):
+    """A topic re-explained through an interest. Cached by (topic, interest, options)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="topic.id", index=True, ondelete="CASCADE")
+    cache_key: str = Field(index=True)
+    interest: str
+    literal: bool
+    step_by_step: bool
+    payload_json: str  # AdaptedTopic as JSON
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class LlmCall(SQLModel, table=True):
     """One AI API call (Gemini or Claude), for measuring cost."""
 
@@ -95,6 +139,20 @@ class LlmCall(SQLModel, table=True):
     stop_reason: str | None = None
     request_id: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Slide(SQLModel, table=True):
+    """A slide found in a lecture video, with the text the AI model read from it."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    idx: int  # 0-based, in time order
+    start_s: float  # first shown
+    end_s: float  # last shown (in this appearance)
+    line: int  # transcript line it is shown next to; citing this line cites the slide
+    title: str = ""
+    text: str = ""  # empty if it couldn't be read
+    image: str  # file name inside the lecture's slides/ folder
 
 
 class Segment(SQLModel, table=True):

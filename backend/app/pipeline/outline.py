@@ -7,8 +7,13 @@ from app.llm import client as llm
 from app.llm import prompts
 from app.llm.render import clock, render_transcript
 from app.llm.schemas import Outline
-from app.models import Lecture, Segment, Topic
+from app.models import Lecture, Segment, Slide, Topic
 from app.pipeline.validate import InvalidOutput, repair_outline
+
+
+# An outline is a short list; the cap (thinking included) stops a model that gets
+# stuck repeating itself within a minute or two instead of generating for many minutes.
+OUTLINE_MAX_TOKENS = 12_000
 
 
 def topic_range(duration_s: float) -> str:
@@ -28,14 +33,23 @@ def load_transcript(ctx: StageContext) -> tuple[Lecture, list[Segment]]:
     return lec, segs
 
 
-def lecture_prompt_parts(segs: list[Segment]) -> tuple[str, str]:
+def stage_prompt_parts(ctx: StageContext, segs: list[Segment]) -> tuple[str, str]:
+    with ctx.session() as s:
+        return lecture_prompt_parts(segs, load_slides(s, ctx.lecture_id))
+
+
+def lecture_prompt_parts(segs: list[Segment], slides: list[Slide] | None = None) -> tuple[str, str]:
     """(system, context): identical for every call on this lecture, so the cache hits."""
-    return prompts.load("system"), "<transcript>\n" + render_transcript(segs) + "\n</transcript>"
+    return prompts.load("system"), "<transcript>\n" + render_transcript(segs, slides or []) + "\n</transcript>"
+
+
+def load_slides(session, lecture_id: str) -> list[Slide]:
+    return list(session.exec(select(Slide).where(Slide.lecture_id == lecture_id).order_by(col(Slide.idx))))
 
 
 def outline_lecture(ctx: StageContext) -> None:
     lec, segs = load_transcript(ctx)
-    system, context = lecture_prompt_parts(segs)
+    system, context = stage_prompt_parts(ctx, segs)
     task = prompts.render(
         "outline",
         last_line=segs[-1].idx,
@@ -45,7 +59,7 @@ def outline_lecture(ctx: StageContext) -> None:
     ctx.report(0.05)
     try:
         client = llm.get_llm(ctx.settings, ctx.engine)
-        outline = client.structured(llm.Prompt(system, context, task), Outline, purpose="outline", lecture_id=lec.id, effort="medium")
+        outline = client.structured(llm.Prompt(system, context, task), Outline, purpose="outline", lecture_id=lec.id, effort="medium", max_tokens=OUTLINE_MAX_TOKENS)
         topics = repair_outline(outline, len(segs))
     except (llm.LLMError, InvalidOutput) as e:
         raise StageError(str(e)) from e

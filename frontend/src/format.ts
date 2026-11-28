@@ -22,3 +22,11 @@ export function formatBytes(bytes: number): string {
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** How long a running stage has taken, e.g. "1:05", or null if it hasn't started. */
+export function elapsedSince(startedIso: string | null, now: number = Date.now()): string | null {
+  if (!startedIso) return null;
+  const started = Date.parse(startedIso);
+  if (Number.isNaN(started)) return null;
+  return formatDuration(Math.max(0, (now - started) / 1000));
+}
