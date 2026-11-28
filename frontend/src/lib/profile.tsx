@@ -11,6 +11,8 @@ export type LearningFormat = "story" | "quiz" | "flashcards" | "listening";
 export interface Profile {
   name: string;
   interests: string[];
+  /** The student's own interest word in each UI language (popular tiles need none). */
+  interestNames?: Partial<Record<"el" | "en", string>>;
   needs: Need[];
   otherNeed: string;
   formats: LearningFormat[];

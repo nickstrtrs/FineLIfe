@@ -8,32 +8,15 @@ import { Dialog } from "../components/Dialog";
 import { Mascot } from "../components/Mascot";
 import { mascotFor } from "../components/mascotVariant";
 import { Spinner } from "../components/Spinner";
-import { el } from "../i18n/el";
-import { en } from "../i18n/en";
 import { browserLocale, useI18n } from "../i18n/I18nProvider";
 import type { Messages } from "../i18n/types";
 import { PageTitle } from "../layout/PageTitle";
 import { announce } from "../lib/a11y";
 import { changedKeys, fromSuggestion, useA11y, type A11ySettings } from "../lib/accessibility";
+import { POPULAR, popularFor, useInterest } from "../lib/interest";
 import { useProfile } from "../lib/profile";
 import { storage } from "../lib/storage";
 import { useVoice, type VoiceError, type VoiceState } from "../lib/useVoice";
-
-const POPULAR = [
-  { key: "gaming", icon: "🎮" },
-  { key: "sports", icon: "⚽" },
-  { key: "music", icon: "🎵" },
-  { key: "space", icon: "🚀" },
-  { key: "dinosaurs", icon: "🦖" },
-] as const;
-type PopularKey = (typeof POPULAR)[number]["key"];
-
-/** Which popular tile a stored interest is (saved in either language), or null for the student's own. */
-export function popularFor(interest: string | undefined): PopularKey | null {
-  if (!interest) return null;
-  const s = interest.trim().toLocaleLowerCase();
-  return POPULAR.find(({ key }) => [el.profile.interests[key], en.profile.interests[key]].some((l) => l.toLocaleLowerCase() === s))?.key ?? null;
-}
 
 const SETTING_LABEL: Record<keyof A11ySettings, (t: Messages) => string> = {
   textScale: (t) => t.a11y.textSize,
@@ -242,8 +225,8 @@ function InterestCard() {
   const { t, locale } = useI18n();
   const { profile, saveProfile } = useProfile();
   const id = useId();
-  const interest = profile.interests[0];
-  const popular = popularFor(interest);
+  const interest = useInterest(); // in the UI language
+  const popular = popularFor(profile.interests[0]);
   const own = interest && !popular ? interest : null;
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -253,7 +236,7 @@ function InterestCard() {
   const save = (value: string) => {
     const v = value.trim().slice(0, 40);
     if (!v) return;
-    saveProfile({ interests: [v] });
+    saveProfile({ interests: [v], interestNames: { [locale]: v } });
     announce(t.profile.saved(v));
   };
 

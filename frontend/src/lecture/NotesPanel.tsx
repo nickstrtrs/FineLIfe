@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { LectureStatus, TopicOut } from "../api/types";
 import { useT } from "../i18n/I18nProvider";
-import { useProfile } from "../lib/profile";
+import { useInterest } from "../lib/interest";
 import AdaptPanel from "./AdaptPanel";
 import { Empty } from "./Empty";
 import { useLectureData } from "./LectureData";
@@ -20,8 +20,7 @@ export default function NotesPanel({ topics, allTopics, status }: { topics: Topi
   const { currentTime } = usePlayerTime();
   const playing = topicAtTime(allTopics, currentTime);
   const { slides } = useLectureData();
-  const { profile } = useProfile();
-  const interest = profile.interests[0] ?? "";
+  const interest = useInterest();
   const [explaining, setExplaining] = useState<ReadonlySet<number>>(new Set());
   const toggle = (idx: number) =>
     setExplaining((s) => {

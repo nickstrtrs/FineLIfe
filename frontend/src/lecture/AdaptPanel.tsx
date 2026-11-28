@@ -6,7 +6,7 @@ import { Button, ButtonLink } from "../components/Button";
 import { Spinner } from "../components/Spinner";
 import { useI18n } from "../i18n/I18nProvider";
 import { useA11y } from "../lib/accessibility";
-import { useProfile } from "../lib/profile";
+import { useInterest } from "../lib/interest";
 import type { QuizItem } from "./notes";
 import { Question } from "./QuizPanel";
 import { useReadAloud } from "./ReadAloud";
@@ -22,9 +22,8 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
  */
 export default function AdaptPanel({ topic, onClose }: { topic: TopicOut; onClose: () => void }) {
   const { t, locale, formatNumber } = useI18n();
-  const { profile } = useProfile();
   const { settings, update } = useA11y();
-  const interest = (profile.interests[0] ?? "").trim();
+  const interest = useInterest(); // in the UI language, so the explanation and every label match it
   const literal = settings.literal;
   const stepByStep = settings.focusMode;
   const [data, setData] = useState<AdaptOut | null>(null);
@@ -67,7 +66,7 @@ export default function AdaptPanel({ topic, onClose }: { topic: TopicOut; onClos
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 id={`adapt-${topic.idx}`} ref={headingRef} tabIndex={-1} className="text-h3 font-extrabold focus:outline-none">
-            {interest ? t.adapt.title(topic.title, data?.interest ?? interest) : t.adapt.titleNoInterest(topic.title)}
+            {interest ? t.adapt.title(topic.title, interest) : t.adapt.titleNoInterest(topic.title)}
           </h4>
           <p className="text-small text-secondary">
             {[literal && t.adapt.literal, stepByStep && t.adapt.steps].filter(Boolean).join(" · ") || t.adapt.standard}
@@ -174,14 +173,14 @@ export default function AdaptPanel({ topic, onClose }: { topic: TopicOut; onClos
             </ol>
           )}
 
-          <AnalogyTable pairs={data.analogy_map} interest={data.interest} />
+          <AnalogyTable pairs={data.analogy_map} interest={interest} />
 
           <div className="rounded-tile border-l-8 border-yellow bg-surface p-4">
             <p className="font-extrabold">{t.adapt.limit}</p>
             <p className="mt-1">{data.analogy_limit}</p>
           </div>
 
-          {data.themed_quiz.length > 0 && <ThemedQuiz key={data.created_at} data={data} />}
+          {data.themed_quiz.length > 0 && <ThemedQuiz key={data.created_at} data={data} interest={interest} />}
         </div>
       )}
     </section>
@@ -286,13 +285,13 @@ function AnalogyTable({ pairs, interest }: { pairs: AnalogyPair[]; interest: str
   );
 }
 
-function ThemedQuiz({ data }: { data: AdaptOut }) {
+function ThemedQuiz({ data, interest }: { data: AdaptOut; interest: string }) {
   const { t } = useI18n();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const items: QuizItem[] = data.themed_quiz.map((q, i) => ({ ...q, key: `adapt-${data.topic_id}-${i}`, topicTitle: "" }));
   return (
     <div>
-      <h5 className="text-h3 font-extrabold">{t.adapt.quizEdition(data.interest)}</h5>
+      <h5 className="text-h3 font-extrabold">{t.adapt.quizEdition(interest)}</h5>
       <ol className="mt-3 space-y-4">
         {items.map((q, n) => (
           <Question key={q.key} q={q} number={n + 1} answer={answers[q.key]} onAnswer={(a) => setAnswers((s) => ({ ...s, [q.key]: a }))} />
