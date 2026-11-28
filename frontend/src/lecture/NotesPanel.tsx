@@ -55,13 +55,13 @@ export default function NotesPanel({ topics, allTopics, status }: { topics: Topi
 
             {topic.notes ? (
               <>
-                <p className="mt-4 max-w-[70ch]">{topic.notes.summary}</p>
+                <p className="mt-4">{topic.notes.summary}</p>
                 {topic.notes.key_points.length > 0 && (
                   <>
                     <h4 className="caps mt-5 text-small font-extrabold text-secondary">{t.notes.keyPoints}</h4>
                     <ul className="mt-2 space-y-3">
                       {topic.notes.key_points.map((kp, i) => (
-                        <li key={i} className="flex max-w-[70ch] gap-3">
+                        <li key={i} className="flex gap-3">
                           <span aria-hidden="true" className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-blue-dark" />
                           <span>
                             {kp.text}{" "}

@@ -6,9 +6,9 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { useLectures } from "../api/LecturesProvider";
-import { FINAL_STATUSES, type JobOut, type LectureOut } from "../api/types";
+import { FINAL_STATUSES, type JobOut, type LectureOut, type TopicOut } from "../api/types";
 import { usePolling } from "../api/usePolling";
-import { Button } from "../components/Button";
+import { Button, buttonClass } from "../components/Button";
 import { Card } from "../components/Card";
 import { LectureActions } from "../components/LectureActions";
 import { MascotSays } from "../components/Mascot";
@@ -35,7 +35,7 @@ import { unitOf } from "./position";
 import QuizPanel from "./QuizPanel";
 import SlidesPanel from "./SlidesPanel";
 import Timestamp from "./Timestamp";
-import TopicNav, { TopicList } from "./TopicNav";
+import TopicNav from "./TopicNav";
 import TranscriptPanel from "./TranscriptPanel";
 
 const TAB_IDS = ["notes", "flashcards", "quiz", "ask", "transcript", "glossary", "slides"] as const;
@@ -116,8 +116,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
       { replace: true },
     );
   const shown = data.topics ? selectTopics(data.topics, selected) : [];
-  const selectTopic = (idx: number | null) =>
-    update({ topic: idx === null ? null : String(idx), ...(BY_TOPIC.includes(tab) ? {} : { tab: "notes" }) });
+  const selectTopic = (idx: number | null) => update({ topic: idx === null ? null : String(idx) });
 
   // Ask stays mounted once opened (hidden on other tabs), so an answer still coming isn't lost.
   const [askOpened, setAskOpened] = useState(tab === "ask");
@@ -140,25 +139,43 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
         <SavePosition lectureId={lecture.id} />
 
         <div className="space-y-5">
-          {/* Header: back, title and ⋯ menu on one row; details underneath */}
-          <header className="space-y-2">
-            <Link to="/lectures" className="inline-flex min-h-[var(--target-min)] items-center font-bold">
-              {t.lp.back}
-            </Link>
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <PageTitle>{lecture.title}</PageTitle>
+          {/*
+            Top: [← | title, description, details, ⋯] next to the player (stacked on narrow screens).
+            Then the processing / failure / translation notices, the tabs (they stay in view), and the
+            chosen tab's content across the full width.
+          */}
+          <div className="flex flex-col gap-5 desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] desk:items-start desk:gap-8">
+            <header className="flex min-w-0 items-start gap-3">
+              <Link
+                to="/lectures"
+                aria-label={t.lp.backLabel}
+                title={t.lp.backLabel}
+                className={`${buttonClass({ variant: "secondary", compact: true })} mt-0.5 shrink-0 text-h3 leading-none`}
+              >
+                <span aria-hidden="true">←</span>
+              </Link>
+              <div className="min-w-0 flex-1 space-y-3">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <PageTitle>{lecture.title}</PageTitle>
+                  </div>
+                  <LectureActions lecture={lecture} onChanged={onChanged} />
+                </div>
+                <Description topics={data.topics} />
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-secondary">
+                  <span>
+                    {lectureSummary(t, lecture, formatDuration)} · {formatDate(lecture.created_at)}
+                  </span>
+                  {lecture.status !== "ready" && <StatusBadge status={lecture.status} />}
+                  <ResumeChip lecture={lecture} />
+                </div>
               </div>
-              <LectureActions lecture={lecture} onChanged={onChanged} />
+            </header>
+
+            <div className="min-w-0">
+              <Player lecture={lecture} />
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-secondary">
-              <span>
-                {lectureSummary(t, lecture, formatDuration)} · {formatDate(lecture.created_at)}
-              </span>
-              {lecture.status !== "ready" && <StatusBadge status={lecture.status} />}
-              <ResumeChip lecture={lecture} />
-            </div>
-          </header>
+          </div>
 
           {lecture.status === "failed" && <FailedCard lecture={lecture} onRetried={onChanged} />}
           {lecture.status !== "ready" && lecture.status !== "failed" && <ProcessingCard lecture={lecture} />}
@@ -179,63 +196,39 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
             </p>
           )}
 
-          {/*
-            Wide screens: [player + topic list] stays in view on the left, the study area scrolls on the right.
-            Narrow screens: the player sticks to the top, then the tabs, then the topic chips and the content.
-          */}
-          <div className="flex flex-col gap-5 desk:grid desk:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] desk:items-start desk:gap-6">
-            <div className="sticky top-0 z-20 -mx-4 bg-page px-4 py-2 sm:-mx-8 sm:px-8 desk:top-0 desk:mx-0 desk:flex desk:max-h-[calc(100dvh-4rem)] desk:flex-col desk:gap-4 desk:p-0">
-              <div className="shrink-0">
-                <Player lecture={lecture} />
-              </div>
-              {hasTopics && (
-                <div className="hidden min-h-0 desk:flex desk:flex-col">
-                  <TopicList topics={data.topics!} selected={selected} onSelect={selectTopic} />
+          <section aria-label={t.lp.tabsLabel} className="min-w-0">
+            <div className="sticky top-0 z-20 -mx-4 bg-page px-4 pt-2 sm:-mx-8 sm:px-8">
+              <TabBar tabs={tabs} tab={tab} unit={unit} onChange={(id) => update({ tab: id })} />
+            </div>
+            <div
+              role="tabpanel"
+              id={`panel-${tab}`}
+              aria-labelledby={`tab-${tab}`}
+              className="mt-4 rounded-card border-2 border-line bg-surface p-4 shadow-[0_4px_0_var(--border)] sm:p-6"
+            >
+              {BY_TOPIC.includes(tab) && hasTopics && <TopicNav topics={data.topics!} selected={selected} onSelect={selectTopic} />}
+              {tab === "ask" ? null : tab === "transcript" ? (
+                <TranscriptPanel lecture={lecture} />
+              ) : tab === "slides" ? (
+                <SlidesPanel lecture={lecture} />
+              ) : !hasTopics ? (
+                <NoNotesYet lecture={lecture} />
+              ) : tab === "notes" ? (
+                <NotesPanel topics={shown} allTopics={data.topics!} status={lecture.status} />
+              ) : tab === "flashcards" ? (
+                <FlashcardsPanel key={`cards-${selected}`} topics={shown} />
+              ) : tab === "quiz" ? (
+                <QuizPanel key={`quiz-${selected}`} topics={shown} />
+              ) : (
+                <GlossaryPanel topics={data.topics!} />
+              )}
+              {askOpened && (
+                <div hidden={tab !== "ask"}>
+                  <AskPanel lecture={lecture} />
                 </div>
               )}
             </div>
-
-            <section aria-label={t.lp.tabsLabel} className="min-w-0 rounded-card border-2 border-line bg-surface p-4 shadow-[0_4px_0_var(--border)] sm:p-5">
-              <TabBar tabs={tabs} tab={tab} unit={unit} onChange={(id) => update({ tab: id })} />
-              <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-4">
-                {BY_TOPIC.includes(tab) && hasTopics && (
-                  <>
-                    <div className="desk:hidden">
-                      <TopicNav topics={data.topics!} selected={selected} onSelect={selectTopic} />
-                    </div>
-                    {selected !== null && (
-                      <div className="mb-4 hidden flex-wrap items-center justify-between gap-2 rounded-tile bg-sky px-4 py-2 desk:flex">
-                        <span className="min-w-0 font-bold break-words">{t.topics.showing(selected + 1, data.topics!.find((x) => x.idx === selected)?.title ?? "")}</span>
-                        <button type="button" onClick={() => selectTopic(null)} className="min-h-[var(--target-min)] font-bold text-link underline">
-                          {t.topics.showAll}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-                {tab === "ask" ? null : tab === "transcript" ? (
-                  <TranscriptPanel lecture={lecture} />
-                ) : tab === "slides" ? (
-                  <SlidesPanel lecture={lecture} />
-                ) : !hasTopics ? (
-                  <NoNotesYet lecture={lecture} />
-                ) : tab === "notes" ? (
-                  <NotesPanel topics={shown} allTopics={data.topics!} status={lecture.status} />
-                ) : tab === "flashcards" ? (
-                  <FlashcardsPanel key={`cards-${selected}`} topics={shown} />
-                ) : tab === "quiz" ? (
-                  <QuizPanel key={`quiz-${selected}`} topics={shown} />
-                ) : (
-                  <GlossaryPanel topics={data.topics!} />
-                )}
-                {askOpened && (
-                  <div hidden={tab !== "ask"}>
-                    <AskPanel lecture={lecture} />
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
+          </section>
         </div>
       </PlayerProvider>
     </LectureDataProvider>
@@ -260,7 +253,7 @@ function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: Ta
   };
 
   return (
-    <div role="tablist" aria-label={t.lp.tabsLabel} onKeyDown={onKeyDown} className="flex flex-wrap gap-2 border-b-2 border-line pb-4">
+    <div role="tablist" aria-label={t.lp.tabsLabel} onKeyDown={onKeyDown} className="flex flex-wrap gap-2 border-b-2 border-line pb-3">
       {tabs.map((id) => (
         <button
           key={id}
@@ -389,6 +382,15 @@ function NoNotesYet({ lecture }: { lecture: LectureOut }) {
       {lecture.status === "failed" && outline?.status !== "done" ? t.lp.notesMissing : t.lp.notesWriting}
     </p>
   );
+}
+
+/** What the lecture covers, from its topics: "Covers: A, B, C and 4 more." Nothing until the topics are found. */
+function Description({ topics }: { topics: TopicOut[] | null | undefined }) {
+  const { t } = useI18n();
+  if (!topics?.length) return null;
+  const SHOWN = 3;
+  const names = topics.slice(0, SHOWN).map((x) => x.title);
+  return <p className="text-body break-words">{t.lp.covers(names.join(", "), Math.max(0, topics.length - SHOWN))}</p>;
 }
 
 // ---------- "Continue where you left off" (per browser) ----------

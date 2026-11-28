@@ -240,6 +240,8 @@ export const en: Messages = {
   },
   lp: {
     back: "← My lectures",
+    backLabel: "Back to my lectures",
+    covers: (topics: string, more: number) => (more > 0 ? `Covers ${topics} and ${more} more.` : `Covers ${topics}.`),
     continueFrom: "Continue where you left off",
     actions: "Lecture actions",
     processingTitle: "Getting your lecture ready",
@@ -320,8 +322,6 @@ export const en: Messages = {
     all: "All topics",
     playingNow: "playing now",
     onPage: "on the page shown",
-    showing: (n: number, title: string) => `Topic ${n}: ${title}`,
-    showAll: "Show all topics",
   },
   notes: {
     noTopics: "No topics yet.",

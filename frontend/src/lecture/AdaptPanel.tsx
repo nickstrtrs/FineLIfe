@@ -178,7 +178,7 @@ export default function AdaptPanel({ topic, onClose }: { topic: TopicOut; onClos
 
           <div className="rounded-tile border-l-8 border-yellow bg-surface p-4">
             <p className="font-extrabold">{t.adapt.limit}</p>
-            <p className="mt-1 max-w-[70ch]">{data.analogy_limit}</p>
+            <p className="mt-1">{data.analogy_limit}</p>
           </div>
 
           {data.themed_quiz.length > 0 && <ThemedQuiz key={data.created_at} data={data} />}
@@ -195,7 +195,7 @@ function StepItem({ step, n, current }: { step: AdaptStep; n: number; current: b
       <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink font-extrabold text-page">
         {n}
       </span>
-      <p className="min-w-0 max-w-[70ch]">
+      <p className="min-w-0">
         <span className="sr-only">{t.adapt.stepN(n)} </span>
         {step.text}{" "}
         {step.lines.map((line) => (

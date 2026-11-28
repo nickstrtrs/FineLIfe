@@ -4,7 +4,7 @@
 // opened from the ☰ button in each page's heading row.
 
 import { useCallback, useMemo, useState } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useMatch } from "react-router";
 import { Drawer } from "../components/Drawer";
 import { UploadProvider } from "../components/Upload";
 import { useT } from "../i18n/I18nProvider";
@@ -16,6 +16,7 @@ export function AppShell() {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const onLecture = useMatch("/lectures/:id/*") !== null; // the lecture page uses the extra width
   const shell = useMemo(() => ({ openMenu: () => setMenuOpen(true) }), []);
 
   return (
@@ -33,7 +34,7 @@ export function AppShell() {
           </Drawer>
 
           <main id="main" tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto focus:outline-none">
-            <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
+            <div className={`mx-auto w-full px-4 py-6 sm:px-8 sm:py-8 ${onLecture ? "max-w-7xl" : "max-w-5xl"}`}>
               <Outlet />
             </div>
           </main>

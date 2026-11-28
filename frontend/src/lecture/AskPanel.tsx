@@ -235,7 +235,7 @@ function AnswerCard({ message }: { message: ChatMessageOut }) {
       )}
       <div className="space-y-3">
         {message.parts.map((p, i) => (
-          <p key={i} className={`max-w-[70ch] ${p.lines.length === 0 && message.covered ? "text-secondary" : ""}`}>
+          <p key={i} className={`${p.lines.length === 0 && message.covered ? "text-secondary" : ""}`}>
             {p.text}{" "}
             {p.lines.map((line) => (
               <span key={line} className="mr-1 inline-block">

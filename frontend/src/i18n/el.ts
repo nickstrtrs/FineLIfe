@@ -240,6 +240,8 @@ export const el = {
   },
   lp: {
     back: "← Οι διαλέξεις μου",
+    backLabel: "Πίσω στις διαλέξεις μου",
+    covers: (topics: string, more: number) => (more > 0 ? `Καλύπτει: ${topics} και ${more} ακόμα.` : `Καλύπτει: ${topics}.`),
     continueFrom: "Συνέχισε από εκεί που σταμάτησες",
     actions: "Ενέργειες διάλεξης",
     processingTitle: "Ετοιμάζω τη διάλεξή σου",
@@ -320,8 +322,6 @@ export const el = {
     all: "Όλες οι ενότητες",
     playingNow: "παίζει τώρα",
     onPage: "στη σελίδα που βλέπεις",
-    showing: (n: number, title: string) => `Ενότητα ${n}: ${title}`,
-    showAll: "Δείξε όλες τις ενότητες",
   },
   notes: {
     noTopics: "Δεν υπάρχουν ενότητες ακόμα.",

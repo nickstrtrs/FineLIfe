@@ -39,7 +39,7 @@ export default function GlossaryPanel({ topics }: { topics: TopicOut[] }) {
           {entries.map((g) => (
             <div key={`${g.topicIdx}-${g.term}`} className="p-5">
               <dt className="text-h3 font-extrabold">{g.term}</dt>
-              <dd className="mt-1 max-w-[70ch]">{g.definition}</dd>
+              <dd className="mt-1">{g.definition}</dd>
               <dd className="mt-3 flex flex-wrap items-center gap-2 text-small text-secondary">
                 <Timestamp seg={g.line} label={t.glossary.firstMentioned} />
                 <span>{t.glossary.inTopic(g.topicTitle)}</span>
