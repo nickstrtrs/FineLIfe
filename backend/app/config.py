@@ -25,6 +25,7 @@ class Settings(BaseSettings):
 
     # Storage
     data_dir: Path = REPO_ROOT / "data"
+    max_upload_mb: int = 4096
 
     # Claude
     anthropic_api_key: str | None = None
@@ -40,6 +41,10 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "app.db"
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
 
     def ensure_dirs(self) -> None:
         self.lectures_dir.mkdir(parents=True, exist_ok=True)

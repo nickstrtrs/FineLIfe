@@ -1,5 +1,4 @@
 import pytest
-from fastapi.testclient import TestClient
 
 from app.config import MissingApiKeyError, Settings
 
@@ -35,9 +34,6 @@ def test_paths_and_dirs(tmp_path):
     assert s.db_path == tmp_path / "app.db"
 
 
-def test_app_starts_without_key(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    from app.main import app
-
-    with TestClient(app) as client:
-        assert client.get("/api/health").json() == {"ok": True}
+def test_app_starts_without_key(client, settings):
+    assert settings.anthropic_api_key is None
+    assert client.get("/api/health").json() == {"ok": True}

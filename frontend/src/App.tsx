@@ -1,26 +1,32 @@
-import { useEffect, useState } from "react";
+import { BrowserRouter, NavLink, Route, Routes } from "react-router";
+import Library from "./pages/Library.tsx";
+import Upload from "./pages/Upload.tsx";
 
-type Health = "checking" | "ok" | "down";
+function navClass({ isActive }: { isActive: boolean }) {
+  return `rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-neutral-900 text-white" : "hover:bg-neutral-100"}`;
+}
 
 export default function App() {
-  const [health, setHealth] = useState<Health>("checking");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((data: { ok: boolean }) => setHealth(data.ok ? "ok" : "down"))
-      .catch(() => setHealth("down"));
-  }, []);
-
-  const label = { checking: "Checking backend…", ok: "Backend connected", down: "Backend not reachable" }[health];
-
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12">
-      <h1 className="text-3xl font-semibold">FineLife</h1>
-      <p className="mt-2 text-neutral-600">Lecture to interactive notes</p>
-      <p data-testid="health" className="mt-6 text-sm">
-        {label}
-      </p>
-    </main>
+    <BrowserRouter>
+      <header className="border-b border-neutral-200 bg-white">
+        <nav className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3">
+          <span className="mr-auto text-lg font-semibold">FineLife</span>
+          <NavLink to="/" end className={navClass}>
+            Library
+          </NavLink>
+          <NavLink to="/upload" className={navClass}>
+            Upload
+          </NavLink>
+        </nav>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-8">
+        <Routes>
+          <Route path="/" element={<Library />} />
+          <Route path="/upload" element={<Upload />} />
+          <Route path="*" element={<p>Page not found.</p>} />
+        </Routes>
+      </main>
+    </BrowserRouter>
   );
 }

@@ -1,0 +1,65 @@
+"""Database tables.
+
+Phase 1 adds only `Lecture` and `Job`. The other tables in SPEC.md §4 arrive
+in the phase that first needs them.
+"""
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from uuid import uuid4
+
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def new_id() -> str:
+    return uuid4().hex
+
+
+class MediaKind(StrEnum):
+    video = "video"
+    audio = "audio"
+
+
+class LectureStatus(StrEnum):
+    uploaded = "uploaded"  # file saved and probed; processing not started yet
+    processing = "processing"
+    ready = "ready"
+    failed = "failed"
+
+
+class JobStatus(StrEnum):
+    pending = "pending"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class Lecture(SQLModel, table=True):
+    id: str = Field(default_factory=new_id, primary_key=True)
+    title: str
+    original_filename: str
+    # Relative to settings.lectures_dir, e.g. "<id>/original.mp4", so the data folder can move.
+    media_path: str
+    kind: MediaKind
+    duration_s: float
+    size_bytes: int
+    status: LectureStatus = LectureStatus.uploaded
+    stage: str | None = None  # current or failed pipeline stage
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class Job(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    lecture_id: str = Field(foreign_key="lecture.id", index=True, ondelete="CASCADE")
+    stage: str
+    status: JobStatus = JobStatus.pending
+    progress: float = 0.0  # 0..1 within the stage
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None

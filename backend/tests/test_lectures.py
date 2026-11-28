@@ -1,0 +1,99 @@
+import pytest
+
+from tests.media_fixtures import make_audio, make_silent_video, make_video
+
+
+def upload(client, path, title=None):
+    data = {"title": title} if title is not None else {}
+    with path.open("rb") as f:
+        return client.post("/api/lectures", files={"file": (path.name, f)}, data=data)
+
+
+@pytest.fixture
+def video(tmp_path):
+    return make_video(tmp_path / "Week_3 TCP.mp4", seconds=3)
+
+
+def test_upload_video(client, settings, video):
+    r = upload(client, video)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["title"] == "Week 3 TCP"  # from the filename
+    assert body["kind"] == "video"
+    assert body["status"] == "uploaded"
+    assert body["duration_s"] == pytest.approx(3, abs=0.2)
+    assert body["size_bytes"] == video.stat().st_size
+    assert body["media_url"] == f"/api/lectures/{body['id']}/media"
+    assert (settings.lectures_dir / body["id"] / "original.mp4").is_file()
+
+
+def test_upload_audio_with_title(client, tmp_path):
+    r = upload(client, make_audio(tmp_path / "rec.mp3"), title="  Biology 101  ")
+    assert r.status_code == 201
+    assert r.json()["kind"] == "audio"
+    assert r.json()["title"] == "Biology 101"
+
+
+def test_rejects_wrong_extension(client, tmp_path):
+    f = tmp_path / "slides.pdf"
+    f.write_bytes(b"%PDF-1.4")
+    r = upload(client, f)
+    assert r.status_code == 415
+
+
+def test_rejects_fake_media_and_cleans_up(client, settings, tmp_path):
+    f = tmp_path / "fake.mp4"
+    f.write_text("not a video")
+    r = upload(client, f)
+    assert r.status_code == 422
+    assert "Not a readable" in r.json()["detail"]
+    assert list(settings.lectures_dir.iterdir()) == []
+
+
+def test_rejects_video_without_audio(client, tmp_path):
+    r = upload(client, make_silent_video(tmp_path / "silent.mp4"))
+    assert r.status_code == 422
+    assert "no audio" in r.json()["detail"]
+
+
+def test_rejects_too_large(client, settings, video):
+    settings.max_upload_mb = 0
+    r = upload(client, video)
+    assert r.status_code == 413
+    assert list(settings.lectures_dir.iterdir()) == []
+
+
+def test_list_newest_first_and_get(client, tmp_path):
+    a = upload(client, make_audio(tmp_path / "a.mp3"), title="First").json()
+    b = upload(client, make_audio(tmp_path / "b.mp3"), title="Second").json()
+    titles = [x["title"] for x in client.get("/api/lectures").json()]
+    assert titles == ["Second", "First"]
+    assert client.get(f"/api/lectures/{a['id']}").json()["title"] == "First"
+    assert client.get("/api/lectures/nope").status_code == 404
+    assert b["id"] != a["id"]
+
+
+def test_media_full_and_range(client, video):
+    lec = upload(client, video).json()
+    size = video.stat().st_size
+
+    full = client.get(lec["media_url"])
+    assert full.status_code == 200
+    assert full.headers["content-type"] == "video/mp4"
+    assert full.headers.get("accept-ranges") == "bytes"
+    assert "attachment" not in full.headers.get("content-disposition", "")
+    assert len(full.content) == size
+
+    # What the browser sends when seeking: a byte range from the middle of the file.
+    part = client.get(lec["media_url"], headers={"Range": f"bytes={size // 2}-{size // 2 + 99}"})
+    assert part.status_code == 206
+    assert part.headers["content-range"] == f"bytes {size // 2}-{size // 2 + 99}/{size}"
+    assert part.content == video.read_bytes()[size // 2 : size // 2 + 100]
+
+
+def test_delete_removes_row_and_files(client, settings, video):
+    lec = upload(client, video).json()
+    assert client.delete(f"/api/lectures/{lec['id']}").status_code == 204
+    assert client.get(f"/api/lectures/{lec['id']}").status_code == 404
+    assert not (settings.lectures_dir / lec["id"]).exists()
+    assert client.delete(f"/api/lectures/{lec['id']}").status_code == 404
