@@ -6,6 +6,19 @@ import { useLectureData } from "./LectureData";
 import { usePlayerControls, usePlayerTime } from "./PlayerContext";
 import { toVtt } from "./position";
 
+/** The element around the player, so a page or time chip can bring it into view. */
+export const PLAYER_ID = "lecture-player";
+
+/** Scrolls the player into view if any of it is off screen (smoothly, unless calm mode / reduced motion). */
+export function showPlayer() {
+  const el = document.getElementById(PLAYER_ID);
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (r.top >= 0 && r.bottom <= window.innerHeight) return;
+  const calm = getComputedStyle(document.documentElement).getPropertyValue("--motion").trim() === "0";
+  el.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+}
+
 /** The lecture itself: <video>/<audio> with native controls (and captions), or a page viewer for PDFs. */
 export default function Player({ lecture }: { lecture: LectureOut }) {
   const { t, locale } = useI18n();

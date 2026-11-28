@@ -29,7 +29,7 @@ import GlossaryPanel from "./GlossaryPanel";
 import { LectureDataProvider, textReady, useLoadLectureData } from "./LectureData";
 import NotesPanel from "./NotesPanel";
 import { selectTopics } from "./notes";
-import Player from "./Player";
+import Player, { PLAYER_ID } from "./Player";
 import { PlayerProvider, usePlayerControls, usePlayerTime, usePositionUnit } from "./PlayerContext";
 import { unitOf } from "./position";
 import QuizPanel from "./QuizPanel";
@@ -172,7 +172,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
               </div>
             </header>
 
-            <div className="min-w-0">
+            <div id={PLAYER_ID} className="min-w-0 scroll-mt-4">
               <Player lecture={lecture} />
             </div>
           </div>

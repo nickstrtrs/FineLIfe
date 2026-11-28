@@ -1,5 +1,6 @@
 import { useT } from "../i18n/I18nProvider";
 import { useSegmentStart } from "./LectureData";
+import { showPlayer } from "./Player";
 import { usePlayerControls, usePositionUnit } from "./PlayerContext";
 import { formatPosition, positionWords, spokenPosition } from "./position";
 
@@ -27,6 +28,7 @@ export default function Timestamp({ seconds, seg, play = true, label }: Props) {
       onClick={(e) => {
         e.stopPropagation(); // chips sit inside clickable rows
         seek(pos, { play });
+        showPlayer(); // the page (or video) is at the top: bring it into view to see it right away
       }}
       aria-label={name}
       title={`${goTo} ${shown}`}
