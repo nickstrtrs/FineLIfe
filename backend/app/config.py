@@ -43,8 +43,10 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
 
-    # Transcription
-    whisper_model: str = "mlx-community/whisper-large-v3-turbo"
+    # Transcription (see app/transcribe/__init__.py)
+    whisper_backend: Literal["auto", "mlx", "faster-whisper"] = "auto"  # auto: mlx on Apple Silicon, else faster-whisper
+    whisper_model: str | None = None  # None: the backend's default (large-v3-turbo)
+    whisper_device: Literal["auto", "cpu", "cuda"] = "auto"  # faster-whisper only; auto falls back to the CPU
 
     # Slides (videos only): find slide changes and read each slide with the AI model's vision.
     slides_enabled: bool = True  # SLIDES_ENABLED=false skips the stage

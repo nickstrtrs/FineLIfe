@@ -10,7 +10,7 @@ We build it step by step: one file at a time, and each step's check passes befor
 ## 2. Stack
 - **Backend:** Python 3.12, FastAPI, `uv`, SQLite through SQLModel, files in `data/lectures/{id}/`
 - **Media:** `ffmpeg` / `ffprobe`
-- **Transcription:** local `mlx-whisper` (`whisper-large-v3-turbo`, word timestamps), behind a `Transcriber` interface
+- **Transcription:** local Whisper (`whisper-large-v3-turbo`, word timestamps), behind a `Transcriber` interface: `mlx-whisper` on Apple Silicon, `faster-whisper` (CPU or CUDA) on Windows, Linux and Intel Macs, picked automatically
 - **Jobs:** an in-process worker thread plus a `jobs` table
 - **LLM:** Google Gemini via the `google-genai` SDK, `gemini-3.8-flash` (free tier). Claude (`anthropic` SDK) remains as an option: `LLM_PROVIDER=claude`
 - **Frontend:** React, TypeScript, Vite, Tailwind. HTML5 media element. Web Speech API for read-aloud

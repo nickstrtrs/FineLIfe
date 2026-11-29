@@ -1,4 +1,5 @@
 import importlib
+import importlib.util
 
 import pytest
 
@@ -50,6 +51,10 @@ def test_starts_never_go_backwards():
 
 # ---------- mlx progress shim (no model needed) ----------
 
+needs_mlx = pytest.mark.skipif(importlib.util.find_spec("mlx_whisper") is None, reason="mlx-whisper is Apple Silicon only")
+
+
+@needs_mlx
 def test_mlx_progress_shim_forwards_and_restores(monkeypatch, tmp_path):
     from app.transcribe.mlx import MlxWhisperTranscriber
 
@@ -77,6 +82,7 @@ def test_mlx_progress_shim_forwards_and_restores(monkeypatch, tmp_path):
     assert mod.tqdm is real_tqdm  # restored
 
 
+@needs_mlx
 def test_mlx_progress_can_abort(monkeypatch, tmp_path):
     from app.transcribe.mlx import MlxWhisperTranscriber
 
@@ -98,6 +104,135 @@ def test_mlx_progress_can_abort(monkeypatch, tmp_path):
     with pytest.raises(Stop):
         MlxWhisperTranscriber("m").transcribe(tmp_path / "a.wav", stop)
     assert mod.tqdm is real_tqdm
+
+
+# ---------- faster-whisper (fake model, no download) ----------
+
+from types import SimpleNamespace as NS  # noqa: E402
+
+from tests.media_fixtures import ffmpeg  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+import app.transcribe.faster as faster  # noqa: E402
+from app.transcribe.faster import FasterWhisperTranscriber  # noqa: E402
+
+
+class FakeWhisperModel:
+    """Stands in for faster_whisper.WhisperModel: a lazy segment generator plus info."""
+
+    loads: list[str] = []
+    fail_on: dict[str, Exception] = {}
+
+    def __init__(self, name, device, compute_type, cpu_threads):
+        self.device = device
+        FakeWhisperModel.loads.append(device)
+
+    def transcribe(self, audio, **kwargs):
+        assert audio.dtype == np.float32 and len(audio) == 16000  # samples, not a path
+        assert kwargs["word_timestamps"] is True and kwargs["condition_on_previous_text"] is False
+
+        def gen():
+            if self.device in self.fail_on:
+                raise self.fail_on[self.device]
+            for i in range(4):
+                yield NS(start=i * 2.5, end=(i + 1) * 2.5, text=f" Line {i}.", words=[NS(word=f" Line {i}.", start=i * 2.5, end=i * 2.5 + 1)])
+
+        return gen(), NS(language="el", duration=10.0)
+
+
+@pytest.fixture
+def wav(tmp_path):
+    path = tmp_path / "a.wav"
+    ffmpeg("-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "1", "-c:a", "pcm_s16le", str(path))
+    return path
+
+
+@pytest.fixture
+def fake_fw(monkeypatch):
+    import faster_whisper
+
+    FakeWhisperModel.loads = []
+    FakeWhisperModel.fail_on = {}
+    monkeypatch.setattr(faster_whisper, "WhisperModel", FakeWhisperModel)
+    return FakeWhisperModel
+
+
+def test_faster_whisper_maps_segments_and_reports_progress(fake_fw, wav):
+    seen: list[float] = []
+    result = FasterWhisperTranscriber("m", "cpu").transcribe(wav, seen.append)
+    assert seen == [0.25, 0.5, 0.75, 1.0, 1.0]
+    assert result.language == "el"
+    assert [s.text for s in result.segments] == [" Line 0.", " Line 1.", " Line 2.", " Line 3."]
+    assert result.segments[1].words[0].start == 2.5
+
+
+def test_faster_whisper_progress_can_abort(fake_fw, wav):
+    class Stop(Exception):
+        pass
+
+    def stop(p):
+        if p >= 0.5:
+            raise Stop
+
+    with pytest.raises(Stop):
+        FasterWhisperTranscriber("m", "cpu").transcribe(wav, stop)
+
+
+def test_faster_whisper_falls_back_to_cpu_when_cuda_libs_are_missing(fake_fw, monkeypatch, wav):
+    monkeypatch.setattr(faster, "_cuda_available", lambda: True)
+    fake_fw.fail_on = {"cuda": RuntimeError("Library cublas64_12.dll is not found or cannot be loaded")}
+    t = FasterWhisperTranscriber("m", "auto")
+    assert len(t.transcribe(wav, lambda p: None).segments) == 4
+    assert fake_fw.loads == ["cuda", "cpu"]
+    t.transcribe(wav, lambda p: None)
+    assert fake_fw.loads == ["cuda", "cpu"]  # remembered: the GPU isn't tried again
+
+
+def test_faster_whisper_other_errors_are_not_hidden_by_fallback(fake_fw, monkeypatch, wav):
+    monkeypatch.setattr(faster, "_cuda_available", lambda: True)
+    fake_fw.fail_on = {"cuda": ValueError("bad audio")}
+    with pytest.raises(ValueError):
+        FasterWhisperTranscriber("m", "auto").transcribe(wav, lambda p: None)
+
+
+def test_faster_whisper_rejects_audio_in_the_wrong_format(fake_fw, tmp_path):
+    path = tmp_path / "stereo.wav"
+    ffmpeg("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "1", "-c:a", "pcm_s16le", str(path))
+    with pytest.raises(ValueError, match="16 kHz mono"):
+        FasterWhisperTranscriber("m", "cpu").transcribe(path, lambda p: None)
+
+
+def test_explicit_cuda_does_not_fall_back(fake_fw, wav):
+    fake_fw.fail_on = {"cuda": RuntimeError("CUDA driver version is insufficient")}
+    with pytest.raises(RuntimeError):
+        FasterWhisperTranscriber("m", "cuda").transcribe(wav, lambda p: None)
+    assert fake_fw.loads == ["cuda"]
+
+
+# ---------- backend choice ----------
+
+def test_auto_backend_matches_the_machine(monkeypatch):
+    import app.transcribe as tr
+
+    monkeypatch.setattr(tr, "_mlx_supported", lambda: True)
+    assert tr.resolve_backend("auto") == "mlx"
+    monkeypatch.setattr(tr, "_mlx_supported", lambda: False)
+    assert tr.resolve_backend("auto") == "faster-whisper"
+    assert tr.resolve_backend("faster-whisper") == "faster-whisper"
+    with pytest.raises(RuntimeError, match="Apple Silicon"):
+        tr.resolve_backend("mlx")
+
+
+def test_default_model_follows_the_backend(monkeypatch):
+    import app.transcribe as tr
+
+    monkeypatch.setattr(tr, "_mlx_supported", lambda: False)
+    tr.get_transcriber.cache_clear()
+    t = tr.get_transcriber("auto", None, "cpu")
+    assert isinstance(t, FasterWhisperTranscriber) and t.model_name == "large-v3-turbo"
+    assert tr.get_transcriber("faster-whisper", "small", "cpu").model_name == "small"
+    tr.get_transcriber.cache_clear()
 
 
 # ---------- silence check (Whisper "Thank you." over silence) ----------

@@ -37,27 +37,52 @@ only transcript text is sent to the AI provider.
 |------|------|
 | Backend | Python 3.12, FastAPI, SQLite (SQLModel), [`uv`](https://docs.astral.sh/uv/) |
 | Media | `ffmpeg` / `ffprobe` |
-| Transcription | [`mlx-whisper`](https://github.com/ml-explore/mlx-examples/tree/main/whisper) (`whisper-large-v3-turbo`) |
+| Transcription | `whisper-large-v3-turbo`, run locally: [`mlx-whisper`](https://github.com/ml-explore/mlx-examples/tree/main/whisper) on Apple Silicon, [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) on Windows, Linux and Intel Macs |
 | AI | Google Gemini (`google-genai`, free tier) by default, or Anthropic Claude |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router |
 
 ## Requirements
 
-- Python 3.12 and `uv`
+Works on macOS, Windows and Linux.
+
+- Python 3.12 and [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (`uv` installs
+  Python 3.12 for you if it's missing)
 - Node.js and npm
-- `ffmpeg` (includes `ffprobe`): `brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on
-  Debian/Ubuntu
+- `ffmpeg` (includes `ffprobe`), on your `PATH`:
+  - macOS: `brew install ffmpeg`
+  - Windows: `winget install ffmpeg`, then open a new terminal so `PATH` is updated
+  - Debian/Ubuntu: `sudo apt install ffmpeg`
 - A Gemini API key (free: <https://aistudio.google.com/apikey>). Without it, upload,
   transcription and playback still work, but notes, Ask and Learn It Your Way don't.
 
-Transcription uses `mlx-whisper`, which is built for Apple Silicon Macs. The first
-transcription downloads the Whisper model (about 1.6 GB) into `~/.cache/huggingface`.
+### Transcription (Whisper)
+
+Whisper runs on your own computer. `uv sync` installs the right version for the machine, and
+the app picks it automatically (`WHISPER_BACKEND=auto`):
+
+| Machine | Backend | Runs on | Speed for a 1-hour lecture |
+|---------|---------|---------|-----------------------------|
+| Apple Silicon Mac (M1 or later) | `mlx-whisper` | GPU | a few minutes |
+| Windows / Linux with an NVIDIA GPU | `faster-whisper` | GPU (CUDA) | a few minutes |
+| Windows / Linux / Intel Mac, no NVIDIA GPU | `faster-whisper` | CPU | roughly 15–60 minutes, depending on the CPU |
+
+The first transcription downloads the model (about 1.6 GB) into the Hugging Face cache
+(`~/.cache/huggingface`, or `%USERPROFILE%\.cache\huggingface` on Windows). Later runs load it
+from disk and work offline.
+
+- **Slow CPU?** Use a smaller model: `WHISPER_MODEL=small` (about 4× faster, a bit less accurate)
+  or `WHISPER_MODEL=base` (fastest; fine for clear speech).
+- **NVIDIA GPU:** faster-whisper needs CUDA 12 and cuDNN 9. If they aren't installed, the app
+  logs a warning and uses the CPU instead, so nothing breaks; see the
+  [faster-whisper GPU notes](https://github.com/SYSTRAN/faster-whisper#gpu) to set them up.
+  `WHISPER_DEVICE=cpu` skips the GPU completely.
 
 ## Setup
 
 ```bash
 # 1. Settings
-cp .env.example .env        # then paste your GEMINI_API_KEY into .env
+cp .env.example .env        # Windows: copy .env.example .env
+                            # then paste your GEMINI_API_KEY into .env
 
 # 2. Backend dependencies
 cd backend
@@ -101,7 +126,9 @@ gitignored; never commit it.
 | `GEMINI_API_KEY` | (empty) | Needed for notes, Ask and Learn It Your Way |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model |
 | `LLM_PARALLEL_CALLS` | `2` | Notes written at once; lower it if you hit free-tier rate limits |
-| `WHISPER_MODEL` | `mlx-community/whisper-large-v3-turbo` | Transcription model |
+| `WHISPER_BACKEND` | `auto` | `mlx` (Apple Silicon only), `faster-whisper`, or `auto` to choose by machine |
+| `WHISPER_MODEL` | `large-v3-turbo` | Whisper model. mlx: a Hugging Face repo (`mlx-community/whisper-large-v3-turbo`). faster-whisper: a size (`small`, `base`, …) or repo |
+| `WHISPER_DEVICE` | `auto` | faster-whisper only: `cuda`, `cpu`, or `auto` (GPU if it works, else CPU) |
 | `SLIDES_ENABLED` | `true` | Read slides in lecture videos (one AI call per 6 slides) |
 | `MAX_SLIDES` | `60` | Most slides read per video |
 | `MAX_PDF_PAGES` | `300` | Most PDF pages read and shown |
@@ -141,7 +168,7 @@ backend/
     db.py, models.py SQLite tables
     jobs.py          job worker and retry
     pipeline/        processing stages (prepare, transcribe, outline, notes, slides, document)
-    transcribe/      Transcriber interface and the mlx-whisper implementation
+    transcribe/      Transcriber interface; mlx-whisper and faster-whisper implementations
     llm/             Gemini / Claude clients, prompts, response schemas
     routers/         API routes: lectures, topics, settings, assist, feedback
     ask.py           Ask the lecture

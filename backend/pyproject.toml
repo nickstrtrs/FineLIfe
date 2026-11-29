@@ -7,7 +7,10 @@ dependencies = [
     "anthropic>=2.14.0",
     "fastapi>=0.165.0",
     "google-genai>=3.6.1",
-    "mlx-whisper>=0.4.3",
+    # Transcription: mlx-whisper on Apple Silicon (Metal GPU); faster-whisper everywhere
+    # (Windows, Linux, Intel Macs; CPU or NVIDIA GPU). See app/transcribe/__init__.py.
+    "faster-whisper>=1.2.1",
+    "mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "numpy>=2.0",
     "pillow>=13.0.0",
     "pydantic-settings>=2.16.3",

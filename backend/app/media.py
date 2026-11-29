@@ -32,6 +32,8 @@ class ProbeResult:
 
 
 # Codecs that Chrome, Firefox and Safari all decode natively (in a playable container).
+FFMPEG_HINT = "Install ffmpeg (macOS: brew install ffmpeg, Windows: winget install ffmpeg, Linux: sudo apt install ffmpeg) and restart the backend."
+
 _BROWSER_VIDEO = {"h264", "vp8", "vp9", "av1"}
 _BROWSER_AUDIO = {"aac", "mp3", "opus", "vorbis", "flac", "pcm_s16le", "pcm_s24le", "pcm_f32le"}
 _BROWSER_CONTAINERS = {"mp4", "m4a", "m4v", "mov", "webm", "mp3", "wav", "ogg", "oga", "flac"}
@@ -40,7 +42,7 @@ _BROWSER_CONTAINERS = {"mp4", "m4a", "m4v", "mov", "webm", "mp3", "wav", "ogg", 
 def _ffprobe() -> str:
     path = shutil.which("ffprobe")
     if not path:
-        raise MediaError("ffprobe not found. Install ffmpeg: brew install ffmpeg")
+        raise MediaError(f"ffprobe not found. {FFMPEG_HINT}")
     return path
 
 
@@ -50,6 +52,8 @@ def probe(path: Path, timeout_s: float = 60) -> ProbeResult:
             [_ffprobe(), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)],
             capture_output=True,
             text=True,
+            encoding="utf-8",  # ffprobe writes UTF-8; Windows would otherwise decode it as cp1252
+            errors="replace",
             timeout=timeout_s,
             check=True,
         ).stdout
@@ -107,7 +111,7 @@ def needs_transcode(p: ProbeResult, ext: str) -> bool:
 def _ffmpeg() -> str:
     path = shutil.which("ffmpeg")
     if not path:
-        raise MediaError("ffmpeg not found. Install it: brew install ffmpeg")
+        raise MediaError(f"ffmpeg not found. {FFMPEG_HINT}")
     return path
 
 
@@ -143,8 +147,8 @@ def run_ffmpeg(
     """
     stall_timeout_s = STALL_TIMEOUT_S if stall_timeout_s is None else stall_timeout_s
     cmd = [_ffmpeg(), "-hide_banner", "-nostdin", "-y", "-v", "error", "-progress", "pipe:1", "-nostats", *args]
-    with tempfile.TemporaryFile(mode="w+") as err:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True)
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as err:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8", errors="replace")
         last_progress = time.monotonic()
         stalled = threading.Event()
 

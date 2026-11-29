@@ -42,7 +42,7 @@ class FakeTranscriber:
 @pytest.fixture
 def fake_transcriber(monkeypatch) -> FakeTranscriber:
     fake = FakeTranscriber()
-    monkeypatch.setattr("app.pipeline.transcribe.get_transcriber", lambda model: fake)
+    monkeypatch.setattr("app.pipeline.transcribe.get_transcriber", lambda *a, **kw: fake)
     return fake
 
 

@@ -156,7 +156,7 @@ def transcribe_lecture(ctx: StageContext) -> None:
             return
         duration = lec.duration_s
 
-    result = get_transcriber(ctx.settings.whisper_model).transcribe(audio, ctx.report)
+    result = get_transcriber(ctx.settings.whisper_backend, ctx.settings.whisper_model, ctx.settings.whisper_device).transcribe(audio, ctx.report)
     segments = sentence_lines(drop_silent_segments(clean_segments(result.segments, duration), audio))
     if not segments:
         raise StageError("No speech was found in this recording.")

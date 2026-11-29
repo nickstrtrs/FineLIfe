@@ -1,6 +1,6 @@
 """Background pipeline runner.
 
-One worker thread processes one lecture at a time (Whisper uses the whole GPU).
+One worker thread processes one lecture at a time (Whisper uses the whole GPU or CPU).
 Each pipeline stage has a `Job` row per lecture, so progress is visible to the
 API, a failed stage can be retried without redoing earlier stages, and work
 interrupted by a restart resumes where it stopped.

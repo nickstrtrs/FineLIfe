@@ -1,4 +1,4 @@
-"""Speech-to-text interface. Implementations: `mlx.MlxWhisperTranscriber` (Apple Silicon)."""
+"""Speech-to-text interface. Implementations: `mlx.MlxWhisperTranscriber` (Apple Silicon), `faster.FasterWhisperTranscriber` (everywhere)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
