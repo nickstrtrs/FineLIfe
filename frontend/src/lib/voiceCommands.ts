@@ -43,18 +43,29 @@ export function normalize(text: string): string {
     .trim();
 }
 
-// Words that change nothing ("πήγαινε ΣΤΙΣ ρυθμίσεις", "go to MY lectures"), dropped anywhere.
+// Words that change nothing ("πήγαινε ΣΤΙΣ ρυθμίσεις", "go to MY lectures", "ΠΡΟΣ ΤΑ κάτω"), dropped anywhere.
 const FILLER = new Set(
-  "ο η το οι τα τον την τη του τησ των τουσ τισ στο στη στην στον στα στισ στουσ σε μου σου παρακαλω the a an to my me please".split(" "),
+  "ο η το οι τα τον την τη του τησ των τουσ τισ στο στη στην στον στα στισ στουσ σε προσ μου σου λιγο τωρα παρακαλω the a an to my me please now bit little".split(
+    " ",
+  ),
 );
-// "Go to" verbs, dropped from the start ("ΠΗΓΑΙΝΕ στις ρυθμίσεις", "OPEN notes", "ΔΕΙΞΕ αριθμούς").
-const LEAD = new Set("πηγαινε παμε παω ανοιξε δειξε θελω γυρνα γυρισε με go open show take navigate switch".split(" "));
+// "Go to" verbs, dropped from the start ("ΠΗΓΑΙΝΕ στις ρυθμίσεις", "OPEN notes", "ΚΥΛΙΣΕ κάτω").
+const LEAD = new Set("πηγαινε παμε παω ανοιξε δειξε θελω γυρνα γυρισε με κυλισε κυλιση σκρολ σκρολαρε go open show take navigate switch move scroll".split(" "));
 
 /** The words that matter, from normalized text. */
 function core(normalized: string): string {
   const words = normalized.split(" ").filter((w) => w && !FILLER.has(w));
   while (words.length > 1 && LEAD.has(words[0])) words.shift();
   return words.join(" ");
+}
+
+/** The words of what was said that count for a command: "Πήγαινε προς τα κάτω!" -> "κατω". */
+export const commandWords = (said: string) => core(normalize(said));
+
+/** What is on screen that changes how a word is read. */
+export interface ParseContext {
+  /** Numbers are shown on the buttons: a word that sounds like a number is one ("to" -> 2). */
+  numbers?: boolean;
 }
 
 const tab = (t: LectureTab): Command => ({ kind: "tab", tab: t });
@@ -68,8 +79,14 @@ export const PHRASES: readonly [Command, readonly string[]][] = [
   [go("accessibility"), ["ρυθμίσεις", "προσβασιμότητα", "ρυθμίσεις προσβασιμότητας", "settings", "accessibility", "accessibility settings"]],
   [{ kind: "newLecture" }, ["νέα διάλεξη", "καινούργια διάλεξη", "ανέβασμα", "ανέβασε", "ανέβασε διάλεξη", "new lecture", "add lecture", "upload"]],
   [{ kind: "back" }, ["πίσω", "επιστροφή", "back", "go back"]],
-  [{ kind: "scroll", to: "down" }, ["κάτω", "πιο κάτω", "κατέβα", "κύλισε κάτω", "κύλιση κάτω", "down", "scroll down", "page down"]],
-  [{ kind: "scroll", to: "up" }, ["πάνω", "πιο πάνω", "ανέβα", "κύλισε πάνω", "κύλιση πάνω", "up", "scroll up", "page up"]],
+  [
+    { kind: "scroll", to: "down" },
+    ["κάτω", "πιο κάτω", "προς τα κάτω", "κατέβα", "κατέβασε", "κύλισε κάτω", "κύλιση κάτω", "κύλισε", "σκρολ", "πιο χαμηλά", "down", "scroll down", "page down", "go down", "move down", "further down", "lower", "scroll"],
+  ],
+  [
+    { kind: "scroll", to: "up" },
+    ["πάνω", "πιο πάνω", "προς τα πάνω", "ανέβα", "κύλισε πάνω", "κύλιση πάνω", "πιο ψηλά", "up", "scroll up", "page up", "go up", "move up", "further up", "higher"],
+  ],
   [{ kind: "scroll", to: "top" }, ["κορυφή", "στην κορυφή", "top", "scroll to top", "back to top"]],
   [{ kind: "scroll", to: "bottom" }, ["τέλος", "στο τέλος", "bottom", "scroll to bottom", "end"]],
   [tab("notes"), ["σημειώσεις", "notes"]],
@@ -86,8 +103,11 @@ export const PHRASES: readonly [Command, readonly string[]][] = [
   [{ kind: "pageStep", delta: -1 }, ["προηγούμενη σελίδα", "previous page"]],
   [{ kind: "step", delta: 1 }, ["επόμενο", "επόμενη", "επόμενος", "next"]],
   [{ kind: "step", delta: -1 }, ["προηγούμενο", "προηγούμενη", "προηγούμενος", "previous"]],
-  [{ kind: "numbers", show: true }, ["αριθμοί", "δείξε αριθμούς", "δείξε νούμερα", "νούμερα", "numbers", "show numbers"]],
-  [{ kind: "numbers", show: false }, ["κρύψε αριθμούς", "κρύψε νούμερα", "χωρίς αριθμούς", "hide numbers", "no numbers"]],
+  [
+    { kind: "numbers", show: true },
+    ["αριθμοί", "αριθμούς", "αριθμό", "δείξε αριθμούς", "δείξε νούμερα", "νούμερα", "νούμερο", "αρίθμηση", "numbers", "show numbers", "number", "show number", "show labels", "labels"],
+  ],
+  [{ kind: "numbers", show: false }, ["κρύψε αριθμούς", "κρύψε νούμερα", "κλείσε αριθμούς", "χωρίς αριθμούς", "χωρίς νούμερα", "hide numbers", "no numbers", "hide labels"]],
   [{ kind: "close" }, ["κλείσε", "κλείσιμο", "άκυρο", "ακύρωση", "close", "cancel", "escape"]],
   [{ kind: "help" }, ["βοήθεια", "εντολές", "τι μπορώ να πω", "help", "commands", "what can i say"]],
   [{ kind: "sleep" }, ["κοιμήσου", "σταμάτα να ακούς", "ύπνος", "sleep", "go to sleep", "stop listening"]],
@@ -114,29 +134,62 @@ export function phraseConflicts(): string[] {
   return out;
 }
 
+// Number words, with the spellings recognizers also write ("έξη", "ενιά").
 const NUMBER_WORDS: Record<string, number> = {
-  μηδεν: 0, ενα: 1, ενασ: 1, μια: 1, δυο: 2, τρια: 3, τρεισ: 3, τεσσερα: 4, τεσσερισ: 4, πεντε: 5, εξι: 6, επτα: 7, εφτα: 7,
-  οκτω: 8, οχτω: 8, εννια: 9, εννεα: 9, δεκα: 10, εντεκα: 11, ενδεκα: 11, δωδεκα: 12, δεκατρια: 13, δεκατεσσερα: 14,
-  δεκαπεντε: 15, δεκαεξι: 16, δεκαεπτα: 17, δεκαεφτα: 17, δεκαοκτω: 18, δεκαοχτω: 18, δεκαεννια: 19, δεκαεννεα: 19,
-  εικοσι: 20, τριαντα: 30, σαραντα: 40, πενηντα: 50, εξηντα: 60, εβδομηντα: 70, ογδοντα: 80, ενενηντα: 90, εκατο: 100,
+  μηδεν: 0, ενα: 1, ενασ: 1, μια: 1, δυο: 2, τρια: 3, τρεισ: 3, τεσσερα: 4, τεσσερισ: 4, τεσσερεισ: 4, πεντε: 5, εξι: 6, εξη: 6,
+  επτα: 7, εφτα: 7, οκτω: 8, οχτω: 8, οκτο: 8, οχτο: 8, εννια: 9, εννεα: 9, ενια: 9, ενεα: 9, δεκα: 10, εντεκα: 11, ενδεκα: 11,
+  δωδεκα: 12, δεκατρια: 13, δεκατρεισ: 13, δεκατεσσερα: 14, δεκατεσσερισ: 14, δεκαπεντε: 15, δεκαεξι: 16, δεκαεπτα: 17,
+  δεκαεφτα: 17, δεκαοκτω: 18, δεκαοχτω: 18, δεκαεννια: 19, δεκαεννεα: 19, εικοσι: 20, τριαντα: 30, σαραντα: 40, πενηντα: 50,
+  εξηντα: 60, εβδομηντα: 70, ογδοντα: 80, ενενηντα: 90, εκατο: 100, εκατον: 100,
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
   thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30,
   forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
 };
+// "το τρίτο", "the third one"
+const ORDINALS: Record<string, number> = {
+  πρωτο: 1, πρωτοσ: 1, πρωτη: 1, δευτερο: 2, δευτεροσ: 2, δευτερη: 2, τριτο: 3, τριτοσ: 3, τριτη: 3, τεταρτο: 4, τεταρτοσ: 4,
+  τεταρτη: 4, πεμπτο: 5, πεμπτοσ: 5, πεμπτη: 5, εκτο: 6, εκτοσ: 6, εκτη: 6, εβδομο: 7, εβδομοσ: 7, εβδομη: 7, ογδοο: 8,
+  ογδοοσ: 8, ογδοη: 8, ενατο: 9, ενατοσ: 9, ενατη: 9, δεκατο: 10, δεκατοσ: 10, δεκατη: 10,
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+};
+// What an English recognizer often writes for a number said on its own. Only while numbers are shown.
+const SOUNDS_LIKE: Record<string, number> = { won: 1, wan: 1, to: 2, too: 2, tu: 2, tree: 3, free: 3, for: 4, fore: 4, sex: 6, ate: 8, nein: 9 };
 
-/** "12", "δώδεκα", "είκοσι πέντε", "twenty five" -> the number; anything else -> null. Normalized input. */
+const wordValue = (w: string): number | undefined => (/^\d{1,3}$/.test(w) ? Number(w) : NUMBER_WORDS[w]);
+
+/**
+ * "12", "δώδεκα", "είκοσι πέντε", "δέκα πέντε", "twenty five", "τρίτο" -> the number; anything
+ * else -> null. Normalized input. The parts must make one number: "πέντε δύο" is not 7.
+ */
 export function parseNumber(s: string): number | null {
   if (/^\d{1,4}$/.test(s)) return Number(s);
+  const words = s.split(" ").filter((w) => w && w !== "και" && w !== "and");
+  if (words.length === 0) return null;
+  const ordinal = ORDINALS[words[0]];
+  if (ordinal !== undefined) return words.length === 1 || (words.length === 2 && words[1] === "one") ? ordinal : null;
   let total = 0;
-  let any = false;
-  for (const w of s.split(" ")) {
-    if (w === "και" || w === "and") continue;
-    const v = NUMBER_WORDS[w];
+  let room = Infinity; // the largest value the next word may add
+  for (let i = 0; i < words.length; i++) {
+    const v = wordValue(words[i]);
     if (v === undefined) return null;
+    if (v === 100) {
+      if (i === 0) total = 100; // "εκατό είκοσι"
+      else if (i === 1 && total >= 1 && total <= 9) total *= 100; // "two hundred"
+      else return null;
+      room = 99;
+      continue;
+    }
+    if (v > room || (v === 0 && words.length > 1)) return null;
     total += v;
-    any = true;
+    room = v % 10 === 0 && v > 0 ? 9 : 0; // after "είκοσι" / "δέκα" only a unit: "είκοσι πέντε"
   }
-  return any ? total : null;
+  return total;
+}
+
+/** A number that more words could still make bigger: "είκοσι" (-> "είκοσι πέντε"), "δέκα", "100". */
+function roundNumber(word: string): boolean {
+  const v = wordValue(word);
+  return v !== undefined && v > 0 && v % 10 === 0;
 }
 
 const SECONDS = new Set("δευτερολεπτα δευτερολεπτο seconds second secs sec".split(" "));
@@ -157,11 +210,26 @@ function parseAmount(s: string): number | null {
 const FORWARD = "μπροστα|προχωρα|fast forward|forward|ahead|skip";
 const BACKWARD = "skip back|rewind|πισω|back";
 const CLICK = "click on|click|press|tap|select|choose|πατησε|πατα|κλικ|επιλεξε|διαλεξε";
-const NUMBERED = `${CLICK}|number|νουμερο|αριθμοσ`;
+// Words before a button's number: "πάτα τον αριθμό 3", "το κουμπί 5", "number 7", "no. 2".
+const NUMBERED = `${CLICK}|number|no|νουμερο|αριθμοσ|αριθμο|νο|κουμπι|button`;
+const NUMBERED_WORDS = new Set(NUMBERED.split(/[| ]/));
 const GENERIC = new Set("κουμπι button link συνδεσμοσ συνδεσμο καρτελα tab".split(" "));
 
-export function parseCommand(said: string): Command | null {
-  const c = core(normalize(said));
+/** "to", "number for" -> 2, 4 (sound-alikes, see SOUNDS_LIKE); anything else -> null. Normalized input. */
+function soundsLikeNumber(normalized: string): number | null {
+  const words = normalized.split(" ");
+  const n = SOUNDS_LIKE[words[words.length - 1]];
+  if (n === undefined) return null;
+  return words.slice(0, -1).every((w) => NUMBERED_WORDS.has(w) || FILLER.has(w)) ? n : null;
+}
+
+export function parseCommand(said: string, ctx: ParseContext = {}): Command | null {
+  const normalized = normalize(said);
+  if (ctx.numbers) {
+    const n = soundsLikeNumber(normalized); // before the fillers go: "to" is one of them
+    if (n !== null) return { kind: "pick", n };
+  }
+  const c = core(normalized);
   if (!c) return null;
 
   const fixed = BY_PHRASE.get(c);
@@ -179,15 +247,15 @@ export function parseCommand(said: string): Command | null {
     if (amount !== null) return { kind: "skip", seconds: -amount };
   }
 
-  // "σελίδα 3", "page three"
-  m = c.match(/^(?:σελιδα|page) (.+)$/);
+  // "σελίδα 3", "page three", "τρίτη σελίδα"
+  m = c.match(/^(?:σελιδα|page) (.+)$/) ?? c.match(/^(.+) (?:σελιδα|page)$/);
   if (m) {
     const n = parseNumber(m[1]);
     if (n !== null && n > 0) return { kind: "page", n };
   }
 
-  // "5", "πάτα 12", "number twenty"
-  m = c.match(new RegExp(`^(?:(?:${NUMBERED}) )?(.+)$`));
+  // "5", "πάτα 12", "πάτα τον αριθμό 3", "number twenty"
+  m = c.match(new RegExp(`^(?:(?:${NUMBERED}) )*(.+)$`));
   if (m) {
     const n = parseNumber(m[1]);
     if (n !== null && n > 0) return { kind: "pick", n };
@@ -204,6 +272,71 @@ export function parseCommand(said: string): Command | null {
   }
 
   return { kind: "say", text: c };
+}
+
+// After these, the rest of a run is dropped: they leave the page, or press something.
+const ENDS_RUN = new Set<Command["kind"]>(["go", "back", "newLecture", "pick", "click", "close", "help", "sleep", "language"]);
+const LONGEST = 6; // words in the longest command
+
+/**
+ * What was said, as commands in order. Usually one; several when the recognizer joined commands
+ * said one after another ("κάτω κάτω", "σημειώσεις κάτω"). Every word must be part of a command,
+ * or it is all one { kind: "say" }: ordinary sentences still do nothing. Empty for silence.
+ */
+export function parseCommands(said: string, ctx: ParseContext = {}): Command[] {
+  const one = parseCommand(said, ctx);
+  if (!one) return [];
+  if (one.kind !== "say") return [one];
+  const words = one.text.split(" ");
+  const run: Command[] = [];
+  for (let i = 0; i < words.length; ) {
+    let found: Command | null = null;
+    let end = i;
+    for (let j = Math.min(words.length, i + LONGEST); j > i && !found; j--) {
+      const cmd = parseCommand(words.slice(i, j).join(" "), ctx);
+      if (cmd && cmd.kind !== "say" && cmd.kind !== "click") [found, end] = [cmd, j];
+    }
+    if (!found) return [one];
+    run.push(found);
+    i = end;
+  }
+  const stop = run.findIndex((cmd) => ENDS_RUN.has(cmd.kind));
+  return stop === -1 ? run : run.slice(0, stop + 1);
+}
+
+// Every phrase's first words ("σταμάτα" of "σταμάτα να ακούς", "start" of "start over"), and the
+// words that start a longer command ("πίσω 10", "πάτα Αποθήκευση", "σελίδα 3").
+const PREFIXES = new Set<string>();
+for (const [, phrases] of PHRASES) {
+  for (const p of phrases) {
+    const words = core(normalize(p)).split(" ");
+    for (let k = 1; k < words.length; k++) PREFIXES.add(words.slice(0, k).join(" "));
+  }
+}
+const OPENERS = new Set([...`${FORWARD}|${BACKWARD}|${NUMBERED}`.split(/[| ]/), "σελιδα", "page"]);
+
+/** Could more words still turn this into another command? */
+function mayGrow(c: string): boolean {
+  if (PREFIXES.has(c)) return true;
+  const last = c.slice(c.lastIndexOf(" ") + 1);
+  return OPENERS.has(last) || roundNumber(last);
+}
+
+// Commands safe to carry out before the recognizer is sure of the words: they change nothing
+// that can't be changed back, and the student sees what happened.
+const EARLY = new Set<Command["kind"]>(["scroll", "tab", "play", "pause", "restart", "numbers", "pick", "page", "pageStep", "close", "help"]);
+
+/**
+ * The commands in words still being heard, when they are complete already: "κάτω" now, rather
+ * than when the recognizer finally marks it done (for short words that can take seconds, or
+ * never come before the next word). Empty while more words could change what it means
+ * ("πίσω" may become "πίσω 10", "είκοσι" "είκοσι πέντε"), or for a number with none shown.
+ */
+export function parseEarly(said: string, ctx: ParseContext = {}): Command[] {
+  const c = core(normalize(said));
+  if (!c || mayGrow(c)) return [];
+  const run = parseCommands(said, ctx);
+  return run.length > 0 && run.every((cmd) => EARLY.has(cmd.kind) && (cmd.kind !== "pick" || ctx.numbers)) ? run : [];
 }
 
 /** Longest common start of two words. */

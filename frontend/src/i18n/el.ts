@@ -491,6 +491,8 @@ export const el = {
     scrollUp: "Πάνω",
     scrollTop: "Στην κορυφή",
     scrollBottom: "Στο τέλος",
+    atTop: "Είσαι ήδη στην κορυφή.",
+    atBottom: "Είσαι ήδη στο τέλος.",
     numbersShown: "Πες τον αριθμό του κουμπιού.",
     numbersHidden: "Οι αριθμοί κρύφτηκαν.",
     noNumbers: "Πες πρώτα «δείξε αριθμούς».",

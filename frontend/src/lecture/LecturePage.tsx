@@ -43,7 +43,9 @@ import TranscriptPanel from "./TranscriptPanel";
 const TAB_IDS = ["notes", "flashcards", "quiz", "ask", "transcript", "glossary", "slides"] as const;
 type TabId = (typeof TAB_IDS)[number];
 const BY_TOPIC: readonly TabId[] = ["notes", "flashcards", "quiz"];
-const TAB_ICON: Partial<Record<TabId, string>> = { slides: "🖼️" };
+
+/** Slides only for videos; no text tab for a PDF (its pages are shown in the viewer above). */
+const tabsFor = (kind: LectureOut["kind"]) => TAB_IDS.filter((id) => (id === "slides" ? kind === "video" : id === "transcript" ? kind !== "document" : true));
 
 const stageLabel = (t: Messages, stage: string) => (t.stages as Record<string, string>)[stage] ?? stage;
 
@@ -100,9 +102,10 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
   const unit = unitOf(lecture);
   const hasTopics = (data.topics?.length ?? 0) > 0;
 
-  const tabs = TAB_IDS.filter((id) => id !== "slides" || lecture.kind === "video");
+  const tabs = tabsFor(lecture.kind);
   const tabParam = params.get("tab");
-  const tab: TabId = (tabs as readonly string[]).includes(tabParam ?? "") ? (tabParam as TabId) : hasTopics ? "notes" : "transcript";
+  const fallback: TabId = hasTopics || !tabs.includes("transcript") ? "notes" : "transcript";
+  const tab: TabId = (tabs as readonly string[]).includes(tabParam ?? "") ? (tabParam as TabId) : fallback;
   const topicParam = params.get("topic");
   const selected = topicParam !== null && data.topics?.some((x) => String(x.idx) === topicParam) ? Number(topicParam) : null;
   const update = (changes: Record<string, string | null>) =>
@@ -139,7 +142,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
       <PlayerProvider unit={unit} pages={lecture.pages ?? 0}>
         <StartAtParam />
         <SavePosition lectureId={lecture.id} />
-        <LectureVoice tabs={tabs} tabLabel={(id) => tabLabel(t, id, unit)} onTab={(id) => update({ tab: id })} />
+        <LectureVoice tabs={tabs} tabLabel={(id) => tabLabel(t, id)} onTab={(id) => update({ tab: id })} />
 
         <div className="space-y-5">
           {/*
@@ -201,7 +204,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
 
           <section aria-label={t.lp.tabsLabel} className="min-w-0">
             <div className="sticky top-0 z-20 -mx-4 bg-page px-4 pt-2 sm:-mx-8 sm:px-8">
-              <TabBar tabs={tabs} tab={tab} unit={unit} onChange={(id) => update({ tab: id })} />
+              <TabBar tabs={tabs} tab={tab} onChange={(id) => update({ tab: id })} />
             </div>
             <div
               role="tabpanel"
@@ -239,13 +242,13 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
   );
 }
 
-const tabLabel = (t: Messages, id: TabId, unit: "time" | "page") => (id === "transcript" ? (unit === "page" ? t.tabs.text : t.tabs.transcript) : t.tabs[id]);
+const tabLabel = (t: Messages, id: TabId) => t.tabs[id];
 
 /** Accessible tabs (WAI-ARIA): arrow keys / Home / End move between them. They wrap onto more rows when narrow. */
-function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: TabId; unit: "time" | "page"; onChange: (id: TabId) => void }) {
+function TabBar({ tabs, tab, onChange }: { tabs: readonly TabId[]; tab: TabId; onChange: (id: TabId) => void }) {
   const { t } = useI18n();
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const label = (id: TabId) => tabLabel(t, id, unit);
+  const label = (id: TabId) => tabLabel(t, id);
 
   const onKeyDown = (e: KeyboardEvent) => {
     const focused = tabs.findIndex((id) => refs.current[id] === e.target);
@@ -276,7 +279,6 @@ function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: Ta
             tab === id ? "border-btn-ink bg-btn text-btn-ink shadow-[0_4px_0_var(--btn-shadow)]" : "border-line-strong bg-surface text-ink hover:bg-sunken"
           }`}
         >
-          {TAB_ICON[id] && <span aria-hidden="true">{TAB_ICON[id]}</span>}
           {label(id)}
         </button>
       ))}

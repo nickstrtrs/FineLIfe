@@ -99,10 +99,12 @@ export function listen({
 export type ContinuousError = "no-mic" | "network" | "failed";
 
 /**
- * Keep listening (voice commands). `onPhrase` gets each finished phrase, `onHearing` the words
- * so far, `onSpeech` whether someone is speaking right now. Browsers stop after a silence, so it starts again by itself; it steps aside while
- * dictation runs. After repeated failures (e.g. no network) it gives up with `onError`.
- * Returns stop().
+ * Keep listening (voice commands). `onPhrase` gets each finished phrase as the recognizer's
+ * guesses, most likely first ("to", "two", "2"); `onHearing` the words so far, `onSpeech`
+ * whether someone is speaking right now. Browsers stop after a silence, so it starts again by
+ * itself; words still unfinished when that happens count as a phrase rather than being lost.
+ * It steps aside while dictation runs. After repeated failures (e.g. no network) it gives up
+ * with `onError`. Returns stop().
  */
 export function listenContinuously({
   lang,
@@ -112,7 +114,7 @@ export function listenContinuously({
   onError,
 }: {
   lang: string;
-  onPhrase: (text: string) => void;
+  onPhrase: (alternatives: string[]) => void;
   onHearing?: (text: string) => void;
   onSpeech?: (speaking: boolean) => void;
   onError: (e: ContinuousError) => void;
@@ -138,16 +140,19 @@ export function listenContinuously({
     r.lang = lang;
     r.continuous = true;
     r.interimResults = true;
-    r.maxAlternatives = 1;
+    r.maxAlternatives = 4;
+    let unfinished = ""; // words heard but not yet final
     r.onresult = (e) => {
       failures = 0;
+      unfinished = "";
       for (let i = e.resultIndex ?? 0; i < e.results.length; i++) {
-        const text = (e.results[i][0]?.transcript ?? "").trim();
-        if (e.results[i].isFinal) {
-          if (text) onPhrase(text);
-          onHearing?.("");
-        } else onHearing?.(text);
+        const result = e.results[i];
+        const guesses = Array.from({ length: result.length }, (_, k) => (result[k]?.transcript ?? "").trim()).filter(Boolean);
+        if (result.isFinal) {
+          if (guesses.length) onPhrase(guesses);
+        } else if (guesses[0]) unfinished = unfinished ? `${unfinished} ${guesses[0]}` : guesses[0];
       }
+      onHearing?.(unfinished);
     };
     r.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return; // silence, or we stopped it
@@ -158,6 +163,10 @@ export function listenContinuously({
     r.onspeechend = () => onSpeech?.(false);
     r.onend = () => {
       onSpeech?.(false);
+      // Ended (a silence) before the last words were final: they still count. Not when we stopped it.
+      if (unfinished && !stopped && !dictating) onPhrase([unfinished]);
+      unfinished = "";
+      onHearing?.("");
       if (current === r) current = null;
       if (!stopped && !dictating) timer = window.setTimeout(start, failures ? 1000 * failures : 150);
     };

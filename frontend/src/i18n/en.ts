@@ -491,6 +491,8 @@ export const en: Messages = {
     scrollUp: "Up",
     scrollTop: "To the top",
     scrollBottom: "To the end",
+    atTop: "Already at the top.",
+    atBottom: "Already at the end.",
     numbersShown: "Say the button’s number.",
     numbersHidden: "Numbers hidden.",
     noNumbers: "Say “show numbers” first.",

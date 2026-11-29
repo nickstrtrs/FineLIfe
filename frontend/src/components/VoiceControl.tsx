@@ -5,7 +5,9 @@
 // bubble beside it shows for a moment what was heard and what happened.
 //
 // A command must be said on its own (lib/voiceCommands.ts), so talking and the read-aloud voice
-// don't press anything. Nothing heard is stored or sent to FineLife.
+// don't press anything. Short commands run as soon as the words stop changing, without waiting
+// for the recognizer to finish (it can be slow to, for one short word). Nothing heard is stored
+// or sent to FineLife.
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -13,7 +15,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { Messages } from "../i18n/types";
 import { announce, FOCUS_UPLOAD } from "../lib/a11y";
 import { listenContinuously, speechSynthesisSupported, stopSpeaking, type ContinuousError } from "../lib/speech";
-import { matchScore, normalize, parseCommand, type Command, type Page } from "../lib/voiceCommands";
+import { commandWords, matchScore, normalize, parseCommands, parseEarly, type Command, type Page } from "../lib/voiceCommands";
 import { runPageHandlers, type VoiceOutcome } from "../lib/voiceHandlers";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -136,16 +138,36 @@ function activate(el: HTMLElement) {
   el.click();
 }
 
-function scrollPage(to: "down" | "up" | "top" | "bottom") {
+/** What scrolls: the open dialog (or the part of it that scrolls), else the page. */
+function scrollArea(): HTMLElement | null {
   const s = scope();
-  const area = s instanceof HTMLDialogElement ? s : document.getElementById("main");
-  if (!area) return;
-  const calm = getComputedStyle(document.documentElement).getPropertyValue("--motion").trim() === "0";
-  const behavior: ScrollBehavior = calm ? "auto" : "smooth";
-  if (to === "top") area.scrollTo({ top: 0, behavior });
-  else if (to === "bottom") area.scrollTo({ top: area.scrollHeight, behavior });
-  else area.scrollBy({ top: (to === "down" ? 0.75 : -0.75) * area.clientHeight, behavior });
+  if (!(s instanceof HTMLDialogElement)) return document.getElementById("main");
+  const scrolls = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+  return [s, ...s.querySelectorAll<HTMLElement>("*")].find(scrolls) ?? s;
 }
+
+// Where the last scroll is heading. A smooth scroll takes a moment, so "down" said again
+// meanwhile goes on from there (from where it is now, it would barely move).
+let aim: { area: HTMLElement; top: number; at: number } | null = null;
+
+/** Scroll the page; false when it is as far as it goes already. */
+function scrollPage(to: "down" | "up" | "top" | "bottom"): boolean {
+  const area = scrollArea();
+  if (!area) return false;
+  const max = Math.max(0, area.scrollHeight - area.clientHeight);
+  const now = performance.now();
+  const from = aim && aim.area === area && now - aim.at < 1000 ? aim.top : area.scrollTop;
+  const step = 0.75 * area.clientHeight;
+  const top = to === "top" ? 0 : to === "bottom" ? max : Math.min(max, Math.max(0, from + (to === "down" ? step : -step)));
+  if (Math.abs(top - from) < 1 && Math.abs(top - area.scrollTop) < 1) return false;
+  const calm = getComputedStyle(document.documentElement).getPropertyValue("--motion").trim() === "0";
+  area.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
+  aim = { area, top, at: now };
+  return true;
+}
+
+/** How long the words heard must stay the same before a short command runs (see parseEarly). */
+const SETTLE_MS = 700;
 
 /** Close the dialog or drawer on top; otherwise Esc for whatever has focus (menus). */
 function closeTop() {
@@ -203,7 +225,7 @@ export function VoiceControl() {
   const [error, setError] = useState<ContinuousError | null>(null);
   const [hearing, setHearing] = useState("");
   const [speaking, setSpeaking] = useState(false);
-  const [last, setLast] = useState<{ said: string; out: VoiceOutcome } | null>(null);
+  const [last, setLast] = useState<{ said: string; out: VoiceOutcome; during?: string } | null>(null);
   const [marksState, setMarks] = useState<Marks | null>(null);
   const [help, setHelp] = useState(false);
   const numbered = useRef<HTMLElement[]>([]); // what each number stands for right now
@@ -254,7 +276,7 @@ export function VoiceControl() {
         navigate(-1);
         return done(t.common.back);
       case "scroll":
-        scrollPage(cmd.to);
+        if (!scrollPage(cmd.to)) return fail(cmd.to === "down" || cmd.to === "bottom" ? t.voice.atBottom : t.voice.atTop);
         return done({ down: t.voice.scrollDown, up: t.voice.scrollUp, top: t.voice.scrollTop, bottom: t.voice.scrollBottom }[cmd.to]);
       case "numbers":
         setMarks(cmd.show ? { path: pathname, only: null } : null);
@@ -308,28 +330,80 @@ export function VoiceControl() {
     }
   };
 
-  const report = (said: string, out: VoiceOutcome) => {
-    setLast({ said, out });
+  /** Commands said together, in order, until one fails. */
+  const runAll = (cmds: Command[]): VoiceOutcome | null => {
+    let out: VoiceOutcome | null = null;
+    for (const cmd of cmds) {
+      out = run(cmd) ?? out;
+      if (out && !out.ok) break;
+    }
+    return out;
+  };
+
+  /** `during`: the words still being heard when it ran early, so the bubble shows the outcome over them. */
+  const report = (said: string, out: VoiceOutcome, during?: string) => {
+    setLast({ said, out, during });
     if (out.ok) announce(out.message);
   };
 
-  const onPhrase = (said: string) => {
-    const cmd = parseCommand(said);
-    if (!cmd) return;
-    if (mic === "asleep") {
-      if (cmd.kind !== "wake") return;
-      setMic("on");
-      return report(said, done(t.voice.awake));
+  // The words of the phrase being heard that already ran early (onSettled), so the final words don't run them again.
+  const ranEarly = useRef<string | null>(null);
+
+  /** A finished phrase, as the recognizer's guesses (most likely first). */
+  const onPhrase = (guesses: string[]) => {
+    const ctx = { numbers: marks !== null };
+    let options = guesses;
+    const ran = ranEarly.current;
+    ranEarly.current = null;
+    if (ran) {
+      const words = guesses.map(commandWords);
+      if (words.includes(ran)) return; // done already, while it was being said
+      const longer = words.find((w) => w.startsWith(`${ran} `));
+      if (longer) options = [longer.slice(ran.length + 1)]; // only the words that came after
     }
-    const out = run(cmd);
-    if (out) report(said, out);
+    // The first guess that is a command: recognizers often rank "to" above "two", or a name above a word.
+    const parsed = options.map((said) => ({ said, cmds: parseCommands(said, ctx) }));
+    const best = parsed.find((p) => p.cmds.length > 0 && p.cmds[0].kind !== "say") ?? parsed[0];
+    if (!best || best.cmds.length === 0) return;
+    if (mic === "asleep") {
+      if (!parsed.some((p) => p.cmds.some((cmd) => cmd.kind === "wake"))) return;
+      setMic("on");
+      return report(best.said, done(t.voice.awake));
+    }
+    const out = runAll(best.cmds);
+    if (out) report(best.said, out);
+  };
+
+  /** The words being heard stopped changing: if they are a complete short command, run it now. */
+  const onSettled = (heard: string) => {
+    if (mic !== "on") return;
+    if (speechSynthesisSupported() && window.speechSynthesis.speaking) return; // most likely the read-aloud voice
+    const words = commandWords(heard);
+    const ran = ranEarly.current;
+    let rest = words;
+    if (ran) {
+      if (!words.startsWith(`${ran} `)) return; // nothing new, or the recognizer changed its mind: wait for its final words
+      rest = words.slice(ran.length + 1);
+    }
+    const cmds = parseEarly(rest, { numbers: marks !== null });
+    if (cmds.length === 0) return;
+    ranEarly.current = words;
+    const out = runAll(cmds);
+    if (out) report(heard, out, heard);
   };
 
   // The recognizer calls back long after this render: always use the latest state.
   const onPhraseRef = useRef(onPhrase);
+  const onSettledRef = useRef(onSettled);
   useEffect(() => {
     onPhraseRef.current = onPhrase;
+    onSettledRef.current = onSettled;
   });
+  useEffect(() => {
+    if (!hearing) return;
+    const timer = window.setTimeout(() => onSettledRef.current(hearing), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [hearing]);
 
   const lang = locale === "el" ? "el-GR" : "en-US";
   const listening = mic !== "off" && error === null;
@@ -338,6 +412,7 @@ export function VoiceControl() {
     const stop = listenContinuously({ lang, onPhrase: (p) => onPhraseRef.current(p), onHearing: setHearing, onSpeech: setSpeaking, onError: setError });
     return () => {
       stop();
+      ranEarly.current = null;
       setHearing("");
       setSpeaking(false);
     };
@@ -366,7 +441,7 @@ export function VoiceControl() {
     errorText ??
     (!listening
       ? null
-      : hearing
+      : hearing && last?.during !== hearing
         ? t.voice.heard(`${hearing}…`)
         : last
           ? `${t.voice.heard(last.said)} ${last.out.ok ? "✓" : "✗"} ${last.out.message}`
