@@ -98,13 +98,19 @@ export function listen({
 
 export type ContinuousError = "no-mic" | "network" | "failed";
 
+// Recognizers get stuck: words that never become final, "someone is speaking" with no words
+// ever coming, or a session that stops hearing anything. Then the session starts over.
+const STUCK_MS = 3000; // unfinished words unchanged this long: they count as said
+const NO_WORDS_MS = 5000; // speaking this long without a single word
+const IDLE_MS = 8000; // nothing at all this long: a fresh session, in case this one went deaf
+
 /**
  * Keep listening (voice commands). `onPhrase` gets each finished phrase as the recognizer's
  * guesses, most likely first ("to", "two", "2"); `onHearing` the words so far, `onSpeech`
  * whether someone is speaking right now. Browsers stop after a silence, so it starts again by
  * itself; words still unfinished when that happens count as a phrase rather than being lost.
- * It steps aside while dictation runs. After repeated failures (e.g. no network) it gives up
- * with `onError`. Returns stop().
+ * A stuck session is started over too (STUCK_MS…). It steps aside while dictation runs. After
+ * repeated failures (e.g. no network) it gives up with `onError`. Returns stop().
  */
 export function listenContinuously({
   lang,
@@ -142,16 +148,57 @@ export function listenContinuously({
     r.interimResults = true;
     r.maxAlternatives = 4;
     let unfinished = ""; // words heard but not yet final
+    let speechOn = false;
+    let changedAt = Date.now(); // when something last happened: speech began, the words changed
+    let fallback = 0;
+
+    const finish = () => {
+      window.clearInterval(watchdog);
+      window.clearTimeout(fallback);
+      speechOn = false;
+      onSpeech?.(false);
+      unfinished = "";
+      onHearing?.("");
+      if (current === r) current = null;
+    };
+    /** Drop this session and start a fresh one. */
+    const startOver = () => {
+      window.clearInterval(watchdog);
+      unfinished = "";
+      r.abort(); // its onend starts the next session
+      // A stuck recognizer may not even end: let it go and start anyway.
+      fallback = window.setTimeout(() => {
+        if (current !== r) return;
+        r.onresult = r.onerror = r.onend = r.onspeechstart = r.onspeechend = null;
+        finish();
+        start();
+      }, 1000);
+    };
+    const watchdog = window.setInterval(() => {
+      if (stopped || dictating) return;
+      const quiet = Date.now() - changedAt;
+      if (unfinished && quiet > STUCK_MS) {
+        const words = unfinished;
+        unfinished = "";
+        onHearing?.("");
+        onPhrase([words]);
+        startOver();
+      } else if (!unfinished && (speechOn ? quiet > NO_WORDS_MS : quiet > IDLE_MS)) startOver();
+    }, 500);
+
     r.onresult = (e) => {
       failures = 0;
-      unfinished = "";
+      let heard = "";
       for (let i = e.resultIndex ?? 0; i < e.results.length; i++) {
         const result = e.results[i];
         const guesses = Array.from({ length: result.length }, (_, k) => (result[k]?.transcript ?? "").trim()).filter(Boolean);
         if (result.isFinal) {
+          changedAt = Date.now();
           if (guesses.length) onPhrase(guesses);
-        } else if (guesses[0]) unfinished = unfinished ? `${unfinished} ${guesses[0]}` : guesses[0];
+        } else if (guesses[0]) heard = heard ? `${heard} ${guesses[0]}` : guesses[0];
       }
+      if (heard !== unfinished) changedAt = Date.now();
+      unfinished = heard;
       onHearing?.(unfinished);
     };
     r.onerror = (e) => {
@@ -159,26 +206,33 @@ export function listenContinuously({
       if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") return giveUp("no-mic");
       if (++failures >= 3) giveUp(e.error === "network" ? "network" : "failed");
     };
-    r.onspeechstart = () => onSpeech?.(true);
-    r.onspeechend = () => onSpeech?.(false);
-    r.onend = () => {
+    r.onspeechstart = () => {
+      speechOn = true;
+      changedAt = Date.now();
+      onSpeech?.(true);
+    };
+    r.onspeechend = () => {
+      speechOn = false;
+      changedAt = Date.now();
       onSpeech?.(false);
+    };
+    r.onend = () => {
       // Ended (a silence) before the last words were final: they still count. Not when we stopped it.
       if (unfinished && !stopped && !dictating) onPhrase([unfinished]);
-      unfinished = "";
-      onHearing?.("");
-      if (current === r) current = null;
+      finish();
       if (!stopped && !dictating) timer = window.setTimeout(start, failures ? 1000 * failures : 150);
     };
     current = r;
+    endSession = finish;
     try {
       r.start();
     } catch {
-      current = null;
+      finish();
       if (++failures >= 3) giveUp("failed");
       else timer = window.setTimeout(start, 1000);
     }
   };
+  let endSession: (() => void) | null = null; // the current session's timers and state
 
   const onDictation = () => {
     if (dictating) current?.abort();
@@ -192,6 +246,7 @@ export function listenContinuously({
     window.clearTimeout(timer);
     dictationListeners.delete(onDictation);
     current?.abort();
+    endSession?.();
     current = null;
   };
 }
