@@ -909,6 +909,47 @@
         }
       }
     },
+    "/api/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Add Feedback",
+        "operationId": "add_feedback_api_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "Health",
@@ -1428,6 +1469,61 @@
           "assistant"
         ],
         "title": "ChatRole"
+      },
+      "FeedbackIn": {
+        "properties": {
+          "lecture_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Lecture Id"
+          },
+          "rating": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "rating"
+        ],
+        "title": "FeedbackIn"
+      },
+      "FeedbackOut": {
+        "properties": {
+          "lecture_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Lecture Id"
+          },
+          "rating": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Rating"
+          },
+          "lecture_title": {
+            "type": "string",
+            "title": "Lecture Title"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecture_id",
+          "rating",
+          "lecture_title",
+          "created_at"
+        ],
+        "title": "FeedbackOut"
       },
       "Flashcard": {
         "properties": {

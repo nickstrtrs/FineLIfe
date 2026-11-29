@@ -7,7 +7,7 @@ from app.config import get_settings
 from app.db import init_db
 from app.jobs import Worker
 from app.pipeline import PIPELINE
-from app.routers import assist, lectures, topics
+from app.routers import assist, feedback, lectures, topics
 from app.routers import settings as settings_routes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -30,6 +30,7 @@ app.include_router(lectures.router)
 app.include_router(settings_routes.router)
 app.include_router(topics.router)
 app.include_router(assist.router)
+app.include_router(feedback.router)
 
 
 @app.get("/api/health")

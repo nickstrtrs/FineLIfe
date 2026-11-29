@@ -204,3 +204,92 @@
 .mascot-bob {
   animation: mascot-bob 2.4s ease-in-out infinite;
 }
+
+/* The "thanks" after rating a lecture pops in (appears without movement in calm mode / reduced motion) */
+@keyframes thanks-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.thanks-pop {
+  animation: thanks-pop 0.25s ease-out;
+}
+
+/*
+ * Flashcards (FlashcardsPanel): the card turns over in 3D, and on "Again" / "Got it" it slides
+ * out to that side (← / →) while the next one slides in from the other.
+ * Instant in calm mode / reduced motion (see above).
+ */
+.card-scene {
+  perspective: 2000px;
+}
+.card-flip {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.card-flip.is-flipped {
+  transform: rotateY(180deg);
+}
+.card-face {
+  grid-area: 1 / 1; /* both faces in one cell: the card is as tall as the taller side */
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.card-face-back {
+  transform: rotateY(180deg);
+}
+
+@keyframes card-exit-right {
+  to {
+    opacity: 0;
+    transform: translateX(110%) rotate(3deg);
+  }
+}
+@keyframes card-exit-left {
+  to {
+    opacity: 0;
+    transform: translateX(-110%) rotate(-3deg);
+  }
+}
+@keyframes card-enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-110%) rotate(-3deg);
+  }
+}
+@keyframes card-enter-right {
+  from {
+    opacity: 0;
+    transform: translateX(110%) rotate(3deg);
+  }
+}
+@keyframes card-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.97);
+  }
+}
+.card-exit-to-right {
+  animation: card-exit-right 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.card-exit-to-left {
+  animation: card-exit-left 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.card-enter-from-left {
+  animation: card-enter-left 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.card-enter-from-right {
+  animation: card-enter-right 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.card-enter-up {
+  animation: card-enter-up 0.3s ease-out both;
+}

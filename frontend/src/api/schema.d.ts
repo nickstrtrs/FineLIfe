@@ -306,6 +306,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Feedback */
+        post: operations["add_feedback_api_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -564,6 +581,27 @@ export interface components {
          * @enum {string}
          */
         ChatRole: "user" | "assistant";
+        /** FeedbackIn */
+        FeedbackIn: {
+            /** Lecture Id */
+            lecture_id: string;
+            /** Rating */
+            rating: number;
+        };
+        /** FeedbackOut */
+        FeedbackOut: {
+            /** Lecture Id */
+            lecture_id: string;
+            /** Rating */
+            rating: number;
+            /** Lecture Title */
+            lecture_title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** Flashcard */
         Flashcard: {
             /** Front */
@@ -1495,6 +1533,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["A11ySuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_feedback_api_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
                 };
             };
             /** @description Validation Error */

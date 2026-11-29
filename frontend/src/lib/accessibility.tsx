@@ -19,6 +19,7 @@ export interface A11ySettings {
   focusMode: boolean; // one item at a time, smaller chunks
   largeTargets: boolean; // bigger buttons (2.5.5)
   noDrag: boolean; // no drag and drop (2.5.1-friendly alternative only)
+  voiceControl: boolean; // voice commands: the microphone stays on (components/VoiceControl.tsx)
   readAloud: boolean; // show "Read it to me" buttons
   ttsRate: number; // 0.5-2
   literal: boolean; // explanations without idioms (sent with "Explain with ...")
@@ -40,6 +41,7 @@ export function defaultSettings(): A11ySettings {
     focusMode: false,
     largeTargets: false,
     noDrag: false,
+    voiceControl: false,
     readAloud: false,
     ttsRate: 1,
     literal: true,
@@ -77,6 +79,7 @@ export function sanitize(raw: unknown): A11ySettings {
     focusMode: bool("focusMode"),
     largeTargets: bool("largeTargets"),
     noDrag: bool("noDrag"),
+    voiceControl: bool("voiceControl"),
     readAloud: bool("readAloud"),
     ttsRate: clamp(r.ttsRate, LIMITS.ttsRate, d.ttsRate),
     literal: bool("literal"),
@@ -104,9 +107,13 @@ export function withFont(s: A11ySettings, font: A11ySettings["font"]): A11ySetti
   return next;
 }
 
-/** The AI's suggestion (snake_case, from /api/assist/accessibility) as settings. */
-export function fromSuggestion(s: A11ySuggestionLike): A11ySettings {
+/**
+ * The AI's suggestion (snake_case, from /api/assist/accessibility) as settings. What the AI
+ * doesn't decide (turning the microphone on) stays as it is in `current`.
+ */
+export function fromSuggestion(s: A11ySuggestionLike, current: A11ySettings = defaultSettings()): A11ySettings {
   return sanitize({
+    voiceControl: current.voiceControl,
     textScale: s.text_scale,
     font: s.font,
     lineHeight: s.line_height,

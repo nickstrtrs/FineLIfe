@@ -31,6 +31,7 @@ const SETTING_LABEL: Record<keyof A11ySettings, (t: Messages) => string> = {
   focusMode: (t) => t.a11y.focusMode,
   largeTargets: (t) => t.a11y.largeTargets,
   noDrag: (t) => t.a11y.noDrag,
+  voiceControl: (t) => t.a11y.voiceControl,
   readAloud: (t) => t.a11y.readAloud,
   ttsRate: (t) => t.a11y.ttsRate,
   literal: (t) => t.a11y.literal,
@@ -129,7 +130,7 @@ function NeedsCard({ settings, update }: { settings: A11ySettings; update: (c: P
     try {
       const before = settings;
       const s = await api.accessibilityFromDescription(text.trim(), locale, { ...before });
-      const after = fromSuggestion(s);
+      const after = fromSuggestion(s, before);
       update(after);
       const changed = changedKeys(before, after);
       setResult({ summary: s.summary, changed, before });

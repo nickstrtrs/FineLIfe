@@ -27,6 +27,8 @@ import AskPanel from "./AskPanel";
 import FlashcardsPanel from "./FlashcardsPanel";
 import GlossaryPanel from "./GlossaryPanel";
 import { LectureDataProvider, textReady, useLoadLectureData } from "./LectureData";
+import LectureRating from "./LectureRating";
+import LectureVoice from "./LectureVoice";
 import NotesPanel from "./NotesPanel";
 import { selectTopics } from "./notes";
 import Player, { PLAYER_ID } from "./Player";
@@ -137,6 +139,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
       <PlayerProvider unit={unit} pages={lecture.pages ?? 0}>
         <StartAtParam />
         <SavePosition lectureId={lecture.id} />
+        <LectureVoice tabs={tabs} tabLabel={(id) => tabLabel(t, id, unit)} onTab={(id) => update({ tab: id })} />
 
         <div className="space-y-5">
           {/*
@@ -228,6 +231,7 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
                 </div>
               )}
             </div>
+            {tab === "notes" && hasTopics && lecture.status === "ready" && <LectureRating lectureId={lecture.id} />}
           </section>
         </div>
       </PlayerProvider>
@@ -235,11 +239,13 @@ function LectureView({ lecture, onChanged }: { lecture: LectureOut; onChanged: (
   );
 }
 
+const tabLabel = (t: Messages, id: TabId, unit: "time" | "page") => (id === "transcript" ? (unit === "page" ? t.tabs.text : t.tabs.transcript) : t.tabs[id]);
+
 /** Accessible tabs (WAI-ARIA): arrow keys / Home / End move between them. They wrap onto more rows when narrow. */
 function TabBar({ tabs, tab, unit, onChange }: { tabs: readonly TabId[]; tab: TabId; unit: "time" | "page"; onChange: (id: TabId) => void }) {
   const { t } = useI18n();
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const label = (id: TabId) => (id === "transcript" ? (unit === "page" ? t.tabs.text : t.tabs.transcript) : t.tabs[id]);
+  const label = (id: TabId) => tabLabel(t, id, unit);
 
   const onKeyDown = (e: KeyboardEvent) => {
     const focused = tabs.findIndex((id) => refs.current[id] === e.target);

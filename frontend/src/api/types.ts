@@ -30,6 +30,7 @@ export type AdaptStep = S["AdaptStep"];
 export type AnalogyPair = S["AnalogyPair"];
 export type InterestOut = S["InterestOut"];
 export type A11ySuggestion = S["A11ySuggestion"];
+export type FeedbackOut = S["FeedbackOut"];
 export type UiLang = "el" | "en";
 
 /** GET /api/info (the route returns a plain dict, so the schema has no named model for it). */

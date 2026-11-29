@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { useA11y } from "../lib/accessibility";
-import { speak, speechSynthesisSupported, stopSpeaking } from "../lib/speech";
+import { speak, speechSynthesisSupported, stopSpeaking, utterance } from "../lib/speech";
 
 const voiceLang = (locale: string) => (locale === "el" ? "el-GR" : "en-US");
 
@@ -75,9 +75,7 @@ export function useReadAloud(texts: readonly string[], rate: number) {
           setState("stopped");
           return;
         }
-        const u = new SpeechSynthesisUtterance(texts[i]);
-        u.rate = rateRef.current;
-        u.lang = voiceLang(locale);
+        const u = utterance(texts[i], { rate: rateRef.current, lang: voiceLang(locale) });
         u.onend = () => sayFrom(i + 1);
         u.onerror = (e) => {
           if (e.error !== "interrupted" && e.error !== "canceled") sayFrom(i + 1);

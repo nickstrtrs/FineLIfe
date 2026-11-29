@@ -8,6 +8,7 @@ import type {
   AdaptOut,
   AskOut,
   ChatMessageOut,
+  FeedbackOut,
   InfoOut,
   InterestOut,
   LectureOut,
@@ -82,6 +83,10 @@ export const api = {
   chat: (id: string, lang?: UiLang) => request<ChatMessageOut[]>(`/api/lectures/${id}/chat${lang ? `?lang=${lang}` : ""}`),
   ask: (id: string, question: string, lang?: UiLang) => request<AskOut>(`/api/lectures/${id}/ask`, json({ question, lang })),
   clearChat: (id: string) => request<void>(`/api/lectures/${id}/chat`, { method: "DELETE" }),
+
+  // ---------- feedback ----------
+  /** 1-3 stars for a lecture (the backend appends it to data/feedback.json). */
+  feedback: (lectureId: string, rating: number) => request<FeedbackOut>("/api/feedback", json({ lecture_id: lectureId, rating })),
 
   // ---------- profile helpers (AI) ----------
   /** What the student said about an interest -> one word, in `lang`. */

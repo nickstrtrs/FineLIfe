@@ -6,7 +6,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { PageTitle } from "../layout/PageTitle";
 import { announce } from "../lib/a11y";
 import { LIMITS, useA11y, withFont, type Theme } from "../lib/accessibility";
-import { speak, speechSynthesisSupported } from "../lib/speech";
+import { speak, speechRecognitionSupported, speechSynthesisSupported } from "../lib/speech";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = title.replace(/\s+/g, "-");
@@ -26,7 +26,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * Accessibility settings (WCAG 2.1 AA user needs): text size (1.4.4), text spacing (1.4.12),
  * dyslexia-friendly font, themes incl. high contrast (1.4.3/1.4.11), a stronger focus ring
  * (2.4.7), calm mode without motion or timers (2.2.1, 2.3.3), focus mode, larger targets
- * (2.5.5), no drag and drop, and read-aloud. Applied immediately on every page.
+ * (2.5.5), no drag and drop, voice commands, and read-aloud. Applied immediately on every page.
  */
 export default function AccessibilitySettings() {
   const { t, locale, formatNumber } = useI18n();
@@ -80,6 +80,11 @@ export default function AccessibilitySettings() {
       <Section title={t.a11y.controlSection}>
         <Switch label={t.a11y.largeTargets} hint={t.a11y.largeTargetsHint} checked={s.largeTargets} onChange={(v) => update({ largeTargets: v })} />
         <Switch label={t.a11y.noDrag} hint={t.a11y.noDragHint} checked={s.noDrag} onChange={(v) => update({ noDrag: v })} />
+        {speechRecognitionSupported() ? (
+          <Switch label={t.a11y.voiceControl} hint={t.a11y.voiceControlHint} checked={s.voiceControl} onChange={(v) => update({ voiceControl: v })} />
+        ) : (
+          <p className="py-3 text-secondary">{t.a11y.voiceControlUnsupported}</p>
+        )}
       </Section>
 
       <Section title={t.a11y.readSection}>
