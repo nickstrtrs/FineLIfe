@@ -227,7 +227,7 @@ export function useUpload(): UploadValue {
   return ctx;
 }
 
-/** "+ New lecture": a menu of what to upload (photos of notes: coming soon). */
+/** "+ New lecture": a menu of what to upload (a recording or a PDF). */
 export function NewLectureButton({ onPicked, block = true }: { onPicked?: () => void; block?: boolean }) {
   const { t } = useI18n();
   const { pick } = useUpload();
@@ -251,7 +251,6 @@ export function NewLectureButton({ onPicked, block = true }: { onPicked?: () => 
       items={[
         { key: "rec", label: t.composer.recording, hint: t.composer.recordingHint, icon: "🎬", onSelect: () => choose("recording") },
         { key: "pdf", label: t.composer.pdf, hint: t.composer.pdfHint, icon: "📄", onSelect: () => choose("pdf") },
-        { key: "img", label: t.composer.images, icon: "🖼", badge: t.composer.soon, disabled: true },
       ]}
     />
     </div>
