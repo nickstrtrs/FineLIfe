@@ -153,18 +153,6 @@
   color-scheme: dark;
 }
 
-/* Dyslexia-friendly font: OpenDyslexic (weighted letter bottoms, distinct b/d/p/q). It has no
-   Greek letters, and mixing it letter by letter with another font inside Greek words reads
-   badly, so a Greek page uses Didact Gothic (single-storey a/g, made for learning to read)
-   first and OpenDyslexic only for Latin letters Didact Gothic lacks. The text layout that goes
-   with it is in index.css. */
-:root[data-font="dyslexia"] {
-  --font-ui: "OpenDyslexic", "Didact Gothic", system-ui, sans-serif;
-}
-:root[data-font="dyslexia"]:lang(el) {
-  --font-ui: "Didact Gothic", "OpenDyslexic", system-ui, sans-serif;
-}
-
 :root[data-large-targets="true"] {
   --target-min: 60px;
 }
